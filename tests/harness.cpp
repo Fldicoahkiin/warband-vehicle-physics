@@ -1,4 +1,4 @@
-// 无头验证程序：只通过 C ABI 驱动 DLL，按场景输出可判定的数值。
+// 不开游戏的验证程序：只通过 C ABI 驱动 DLL，按场景输出可判定的数值。
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -548,7 +548,7 @@ void support() {
     }
 }
 
-// ---- 种子化到建筑里 ----
+// ---- 放置到建筑里 ----
 void inside_building() {
     const float heights[] = {0.5f, 2, 5, 20};
     for (const float height : heights) {
@@ -577,7 +577,7 @@ void inside_building() {
 }
 
 // ---- 随机操作序列 ----
-// 任意顺序的增删、种子化、换地形、开关地形、移动焦点之后，输出必须有限，计数必须对得上。
+// 任意顺序的增删、放置、换地形、开关地形、移动焦点之后，输出必须有限，计数必须对得上。
 void random_ops() {
     std::mt19937 rng(20261224);
     const auto pick = [&](int n) { return static_cast<int>(rng() % static_cast<uint32_t>(n)); };
@@ -913,7 +913,7 @@ void budget() {
     run(2, [&](int) { asleep = std::max(asleep, stats().step_us_last); });
     EXPECT(stats().active == 0, "%u active of 32 parked, worst frame %.1f us", stats().active, asleep);
 
-    // 城镇里有两千多个静态盒。它们从不移动，没有载具活动时不应产生开销。
+    // 城镇里有两千多个固定碰撞盒。它们从不移动，没有载具活动时不应产生开销。
     start();
     flat();
     const float half[3] = {0.5f, 0.5f, 3.0f};

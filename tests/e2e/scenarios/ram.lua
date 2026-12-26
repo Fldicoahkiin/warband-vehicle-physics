@@ -34,7 +34,7 @@ end
 local trials = { foot, riders, foot, riders, foot, riders }
 local n, phase, since, target, hit, before, health, passed, failed = 0, "next", 0, nil, nil, 0, 0, 0, 0
 M.on_event(function(name, vehicle, _, event)
-    if phase == "run" and name == "collision" and event.agent and vehicle == cart and not hit and event.value > 3 then
+    if phase == "run" and name == "collision" and vehicle == cart and target and event.agent == target.body and not hit and event.value > 3 then
         hit, before = world.time, event.value
     end
 end)

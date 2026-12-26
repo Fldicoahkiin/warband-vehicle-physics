@@ -188,7 +188,7 @@ SHOTS = function(S, c)
         local q = 0.6 + math.min(t, 16) * 0.05
         look(math.cos(q) * 14, -math.sin(q) * 14, 4.8, 0, 0, 1.6)
     end)
-    -- 离场冻结与唤醒
+    -- 远处冻结与唤醒
     local side = X - 112 > w.scene.x + 8 and -1 or 1
     gap(1.6, function()
         away(a)

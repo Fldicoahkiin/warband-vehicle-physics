@@ -1,8 +1,8 @@
 """读取录制器写出的 .film 逐帧数据，并把世界坐标投影到录像画面。
 
 每行以 | 分隔，第一段是类型：
-  O 场地原点与起始时刻   K 载具编号、类型   X 静态盒   B 镜头开始
-  F 一帧：C 镜头位姿、S 求解器统计、M 玩家位置、V 载具位姿与状态、A 人马
+  O 场地原点与起始时刻   K 载具编号、类型   X 固定碰撞盒   B 镜头开始
+  F 一帧：C 镜头位置和朝向、S 求解器统计、M 玩家位置、V 载具位置和朝向与状态、A 人马
   E 一次事件：collision、overturned、recovered、frozen、thawed
 """
 import bisect
@@ -14,7 +14,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# V 段的字段。位姿之后是车速、倾角和三个控制量。
+# V 段的字段。位置和朝向之后是车速、倾角和三个控制量。
 FLAGS, POS, SIDE, FWD, UP = 0, slice(1, 4), slice(4, 7), slice(7, 10), slice(10, 13)
 SPEED, TILT, THROTTLE, STEER, BRAKE = 13, 14, 15, 16, 17
 
@@ -140,7 +140,7 @@ class Film:
         return (a["vehicles"][prop], b["vehicles"][prop]) if same else None
 
     def velocity(self, prop, t, dt=0.03):
-        """质心速度，由相邻两帧位姿求差。"""
+        """质心速度，由相邻两帧位置和朝向求差。"""
         pair = self._pair(prop, t, dt)
         return np.zeros(3) if pair is None else (self.center_of_mass(prop, pair[1]) - self.center_of_mass(prop, pair[0])) / (2 * dt)
 

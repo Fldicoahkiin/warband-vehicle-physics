@@ -217,7 +217,7 @@ def event_log(cv, y, events, now, since, rows=4):
 def solver_bar(cv, film, now, rate, extra=""):
     window = [film.at(now - d)["stats"] for d in np.arange(0, 0.4, 0.04)]
     s = window[0]
-    items = ["%g 倍慢放" % rate if rate < 1 else "正常速度", "固定步长 1/120 s", "子步 #%d" % s["tick"], "求解 %.0f µs/帧" % (sum(w["step_us"] for w in window) / len(window)),
+    items = ["%g 倍慢放" % rate if rate < 1 else "正常速度", "固定步长 1/120 s", "物理步 #%d" % s["tick"], "求解 %.0f µs/帧" % (sum(w["step_us"] for w in window) / len(window)),
              "活动刚体 %d / %d 台车" % (s["active"], s["vehicles"]), "接触对 %d" % s["contacts"]] + ([extra] if extra else [])
     x = 40
     panel(cv, x, 1010, sum(width_of(i, 19) for i in items) + 34 * len(items) + 6, 42)

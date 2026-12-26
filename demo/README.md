@@ -6,11 +6,11 @@
 recorder/          在 Windows 上录制
   record.ps1       运行一组镜头，同时录屏、录音，得到 .mp4、.wav、.film
   film.lua         游戏内录制器：摆放、运镜、逐帧写 film.txt
-  shots/*.lua      镜头脚本：field 平地撞击、ram 冲撞、town 城镇、freeze 离场冻结、horse 骑马、battle 战场
+  shots/*.lua      镜头脚本：field 平地撞击、ram 冲撞、town 城镇、freeze 远处冻结、horse 骑马、battle 战场
   loopback.c       录系统混音的小程序
 render/            在任意系统上合成
   shots.py         剪辑清单：每个事件的正常速度片段、慢放片段、说明文字
-  film.py          解析 .film，插值位姿，把世界坐标投影到画面
+  film.py          解析 .film，插值位置和朝向，把世界坐标投影到画面
   overlay.py       慢放时的场景标注与右侧数据栏
   cards.py         片头的原理说明与片尾
   draw.py          绘图基元

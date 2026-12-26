@@ -17,7 +17,7 @@ DLL 必须在游戏根目录，只订阅或只解压到 `Modules` 的模组包�
 | 自建启动器或安装程序 | 把包里的文件连同 WSE2 一起复制到根目录，再启动 `mb_warband_wse2_x64.exe --module MyMod` |
 | 创意工坊 | 工坊只写入模组目录，根目录的文件要另外提供 |
 
-包里带着 `-GameDir` 那个版本的 Lua 原件，因此玩家的 WSE2 必须与它同版本；最稳妥的做法是把 WSE2 一起放进包里。玩家之后更新 WSE2 会覆盖桥，物理随之停用，但游戏照常运行。
+包里带着 `-GameDir` 那个版本的 Lua 原件，因此玩家的 WSE2 必须与它同版本；最稳妥的做法是把 WSE2 一起放进包里。玩家之后更新 WSE2 会覆盖代理 DLL，物理随之停用，但游戏照常运行。
 
 <a id="发布包"></a>
 ## 生成发布包
@@ -25,13 +25,13 @@ DLL 必须在游戏根目录，只订阅或只解压到 `Modules` 的模组包�
 给玩家和模组作者下载的包只含本工程的文件与两份许可证，不含游戏或 WSE2 的文件。解压后把游戏文件夹拖到 `install.cmd` 上即可：
 
 ```bash
-git archive --format=zip --prefix=vphys/ -o build/vphys-1.1.zip HEAD LICENSE THIRD_PARTY.md install.cmd README.md config lua tools/install.ps1 docs/design.md docs/distribution.md docs/risks.md docs/verification.md docs/milestones.md docs/evidence.md dist/x86/lua51.dll dist/x86/vphys_x86.dll dist/x64/lua5164.dll dist/x64/vphys_x64.dll third_party/bullet3/LICENSE.txt
+git archive --format=zip --prefix=vphys/ -o build/vphys-1.1.zip HEAD LICENSE THIRD_PARTY.md install.cmd README.md README.en.md config lua tools/install.ps1 docs/design.md docs/distribution.md docs/install.md docs/development.md docs/risks.md docs/verification.md docs/milestones.md docs/evidence.md dist/x86/lua51.dll dist/x86/vphys_x86.dll dist/x64/lua5164.dll dist/x64/vphys_x64.dll third_party/bullet3/LICENSE.txt
 ```
 
 <a id="适配新的-wse2-版本"></a>
 ## 适配新的 WSE2 版本
 
-更新 WSE2 后重新运行一次安装脚本即可，它会认出新的原件。没有实测过的版本会给出警告和 SHA256；`package.ps1` 默认拒绝打包这样的版本，核对来源后加 `-AllowUntested`。脚本还会比对导出表：桥没有转发的函数，说明新版本增加了 Lua 接口，此时会停下并且不改动任何文件。用新原件重新生成转发表，再重编两种位数的桥：
+更新 WSE2 后重新运行一次安装脚本即可，它会认出新的原件。没有实测过的版本会给出警告和 SHA256；`package.ps1` 默认拒绝打包这样的版本，核对来源后加 `-AllowUntested`。脚本还会比对导出表：代理 DLL 没有转发的函数，说明新版本增加了 Lua 接口，此时会停下并且不改动任何文件。用新原件重新生成转发表，再重编两种位数的代理 DLL：
 
 ```powershell
 python tools\gen_forwards.py bridge\lua_forwards.h '<旧版 lua51.dll>' '<新版 lua51.dll>' '<新版 lua5164.dll>'
@@ -42,7 +42,7 @@ python tools\gen_forwards.py bridge\lua_forwards.h '<旧版 lua51.dll>' '<新版
 
 | 时机 | 动作 |
 |---|---|
-| 任务开始前（-19） | `vp_shutdown`：移除全部刚体、静态盒、地形，丢弃事件队列与碰撞缓存 |
+| 任务开始前（-19） | `vp_shutdown`：移除全部刚体、固定碰撞盒、地形，丢弃事件队列与碰撞缓存 |
 | 任务开始（-20） | 重建世界，重新采样并注册。旧句柄全部失效 |
 | prop 被移除 | 写回前检查，静止的载具每 0.5 s 检查一次，失效即注销 |
 | 连续 3 帧脚本出错 | 停止本次任务的物理，记录日志 |

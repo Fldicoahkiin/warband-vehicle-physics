@@ -1,5 +1,5 @@
--- 用模拟的 game 表在普通 LuaJIT 里运行胶水层，验证注册、写回、事件、防抖与资源清理。
--- 用法：在 lua/ 目录下运行 luajit ../tests/glue_test.lua <动态库路径> <vphys.ini 路径>
+-- 用模拟的 game 表在普通 LuaJIT 里运行游戏脚本，验证注册、写回、事件、防抖与资源清理。
+-- 用法：在 lua/ 目录下运行 luajit ../tests/game_script_test.lua <动态库路径> <vphys.ini 路径>
 VPHYS_LIBRARY, VPHYS_INI = arg[1], arg[2]
 
 local failures = 0
@@ -126,8 +126,8 @@ end
 
 -- 每次都当作新启动的游戏
 local function load_glue()
-    package.loaded.vphys_glue = nil
-    return dofile("vphys_glue.lua")
+    package.loaded.vphys_game = nil
+    return dofile("vphys_game.lua")
 end
 
 print("[prop flags]")
@@ -150,7 +150,7 @@ module_files = {}
 
 local glue = load_glue()
 glue.attach()
-expect(dofile("vphys_glue.lua").attach() == glue, "a second attach returns the first instance", "")
+expect(dofile("vphys_game.lua").attach() == glue, "a second attach returns the first instance", "")
 
 print("[start]")
 engine.placed = 12

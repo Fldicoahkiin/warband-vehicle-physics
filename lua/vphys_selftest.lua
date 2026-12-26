@@ -1,5 +1,5 @@
 -- 游戏内自检：vphys_config.lua 中 selftest = true 时运行，需要至少两台 cart。
--- 依次验证落地、驾驶、对撞与倾覆，并把 prop 的引擎读回位姿与 DLL 输出逐项比较。
+-- 依次验证落地、驾驶、对撞与倾覆，并把 prop 的引擎读回位置和朝向与 DLL 输出逐项比较。
 return function(M, world, cfg)
     local log, band = M.log, bit.band
     local a, b
@@ -86,7 +86,7 @@ return function(M, world, cfg)
         return o.z - world.ground(o.x, o.y)
     end
 
-    -- 引擎读回的 prop 位姿与 DLL 输出的最大分量误差。
+    -- 引擎读回的 prop 位置和朝向与 DLL 输出的最大分量误差。
     local function readback_error(vehicle)
         game.prop_instance_get_position(125, vehicle.prop)
         local got, want, worst = game.preg[125], vehicle.pos, 0

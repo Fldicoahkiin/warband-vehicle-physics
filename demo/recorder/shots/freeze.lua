@@ -7,7 +7,7 @@ SHOTS = function(S, c)
             f()
         end)
     end
-    -- 离场冻结与唤醒
+    -- 远处冻结与唤醒
     local side = X - 112 > w.scene.x + 8 and -1 or 1
     gap(1.6, function()
         away(a)

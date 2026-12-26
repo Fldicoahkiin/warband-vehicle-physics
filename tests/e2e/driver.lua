@@ -1,8 +1,8 @@
--- 端到端测试的游戏内驱动。只装进 run.ps1 建出来的测试模组，不随发布包分发。
+-- 实战测试的游戏内驱动。只装进 run.ps1 建出来的测试模组，不随发布包分发。
 -- 跳过建角，落到大地图后按 e2e_case.lua 遭遇敌人，进入战斗后执行指定场景脚本。
 --
 -- 全局表 E2E 供场景脚本使用：
---   E2E.M         vphys_glue.lua 的接口
+--   E2E.M         vphys_game.lua 的接口
 --   E2E.world()   当前任务的物理世界，没有时为 nil
 --   E2E.frame     每帧调用的函数，场景脚本自己赋值
 --   E2E.finish(passed, failed)  写出结果行，run.ps1 看到后结束
@@ -62,7 +62,7 @@ return function(M, case)
         return n
     end
 
-    -- 地图上最平坦、没有静态盒的方形场地。half 为半边长，返回中心 x, y。
+    -- 地图上最平坦、没有固定碰撞盒的方形场地。half 为半边长，返回中心 x, y。
     function E2E.open_field(half)
         local world, best, X, Y = E2E.world(), math.huge
         local s = world.scene

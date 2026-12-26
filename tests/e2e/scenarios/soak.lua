@@ -1,5 +1,5 @@
--- 长跑：14 台车随机行驶、互撞、撞人马，玩家反复上下车。时长由 run.ps1 的 -Seconds 决定。
--- 检查：没有熔断，没有丢事件，位姿与速度始终是有限值。每分钟写一行统计。
+-- 长时间运行：14 台车随机行驶、互撞、撞人马，玩家反复上下车。时长由 run.ps1 的 -Seconds 决定。
+-- 检查：没有异常保护，没有丢事件，位置和朝向与速度始终是有限值。每分钟写一行统计。
 local M, world = E2E.M, E2E.world()
 local player, seconds = world.player, E2E.case.seconds
 math.randomseed(11)

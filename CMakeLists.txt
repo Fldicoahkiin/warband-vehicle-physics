@@ -72,7 +72,7 @@ foreach(target vphys_core vphys)
 endforeach()
 set_target_properties(vphys PROPERTIES PREFIX "" OUTPUT_NAME vphys_${VPHYS_ARCH})
 
-# ---- WSE2 桥：与 WSE2 的 Lua DLL 同名的转发代理 ----
+# ---- 代理 DLL：与 WSE2 的 Lua DLL 同名，转发全部调用 ----
 if(MSVC)
   add_library(lua_bridge SHARED bridge/lua_bridge.cpp)
   target_include_directories(lua_bridge PRIVATE include)
@@ -84,7 +84,7 @@ if(MSVC)
   endif()
   set_target_properties(lua_bridge PROPERTIES PREFIX "" OUTPUT_NAME ${VPHYS_LUA_NAME})
 
-  # 最小示例。输出名与桥相同，单独放一个目录。
+  # 最小示例。输出名与代理 DLL 相同，单独放一个目录。
   add_library(hello_bridge SHARED examples/hello/hello_bridge.cpp)
   add_executable(hello_host examples/hello/host.cpp)
   target_compile_options(hello_bridge PRIVATE /W4 /WX)

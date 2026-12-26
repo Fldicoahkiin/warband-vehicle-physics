@@ -54,13 +54,13 @@ typedef enum vp_result {
     VP_E_NO_PLAYER = -5,          /* 玩家实体不存在 */
     VP_E_INVALID_ARG = -6,        /* 空指针、NaN/Inf、越界取值 */
     VP_E_INVALID_HANDLE = -7,     /* 句柄从未分配或已释放 */
-    VP_E_CAPACITY = -8,           /* 载具数或静态体数达到上限 */
+    VP_E_CAPACITY = -8,           /* 载具数或固定物体数达到上限 */
     VP_E_STRUCT_SIZE = -9,
     VP_E_WRONG_THREAD = -10,
     VP_E_FILE = -11,              /* ini 不存在或不可读 */
     VP_E_PARSE = -12,             /* ini 的节、键或值不合法 */
     VP_E_INTERNAL = -13,
-    VP_E_OUTSIDE = -14            /* 种子化位置在地形范围之外 */
+    VP_E_OUTSIDE = -14            /* 放置位置在地形范围之外 */
 } vp_result;
 
 /* ---- 单机判定：调用方把引擎查询结果原样传入，未查询时必须是 UNKNOWN ---- */
@@ -80,8 +80,8 @@ typedef struct vp_init_params {
 /* ---- 世界配置，对应 vphys.ini 的 [world] 节 ---- */
 typedef struct vp_config {
     uint32_t struct_size;
-    float    fixed_dt;            /* s    1/120  固定子步长 */
-    int32_t  max_substeps;        /*      8      单次 vp_step 的子步上限 */
+    float    fixed_dt;            /* s    1/120  固定物理步长 */
+    int32_t  max_substeps;        /*      8      单次 vp_step 的物理步上限 */
     float    max_frame_dt;        /* s    1/15   单次 vp_step 接受的 dt 上限 */
     float    gravity;             /* m/s2 9.81 */
     int32_t  solver_iterations;   /*      20 */
@@ -91,8 +91,8 @@ typedef struct vp_config {
     float    split_threshold;     /* m   -0.02   穿透深于此值时用 split impulse */
     float    max_linear_speed;    /* m/s  40 */
     float    max_angular_speed;   /* rad/s 12 */
-    float    jump_margin;         /* m    0.25   位置熔断：允许位移 = 限速 * dt + 本值 */
-    int32_t  fault_limit;         /*      3      连续熔断达到此数后停用该载具 */
+    float    jump_margin;         /* m    0.25   位置异常保护：允许位移 = 限速 * dt + 本值 */
+    int32_t  fault_limit;         /*      3      连续异常保护达到此数后停用该载具 */
     float    sleep_linear;        /* m/s  0.15 */
     float    sleep_angular;       /* rad/s 0.15 */
     float    sleep_time;          /* s    1.0 */
@@ -144,8 +144,8 @@ typedef struct vp_vehicle_desc {
     float    rolling_decel;      /* m/s2 0.6  松开油门时的滚动阻力 */
     float    lateral_grip;       /* m/s2 7.0  侧向抓地加速度上限 */
     float    grip_height;        /*      0.35 侧向力作用点：0 质心，1 地面 */
-    float    trip_speed;         /* m/s  2.0  侧滑快于此值时轮缘啃地，产生绊翻力矩 */
-    float    trip_grip;          /* m/s2 60   啃地时的侧向减速度上限，作用在接地点 */
+    float    trip_speed;         /* m/s  2.0  侧滑快于此值时车轮卡住地面，产生绊翻力矩 */
+    float    trip_grip;          /* m/s2 60   卡住地面时的侧向减速度上限，作用在接地点 */
     float    turn_radius;        /* m    5.0  满舵转弯半径 */
     float    max_yaw_rate;       /* rad/s 1.2 */
     float    yaw_response;       /* s    0.15 转向角速度的跟踪时间常数 */
@@ -168,7 +168,7 @@ typedef struct vp_pose {
     float up[3];
 } vp_pose;
 
-/* 种子化同步的原因。游戏到 DLL 的姿态写入只允许发生在这些事件点。 */
+/* 读取游戏里的位置的原因。游戏到 DLL 的姿态写入只允许发生在这些事件点。 */
 typedef enum vp_seed_reason {
     VP_SEED_REGISTER = 1,
     VP_SEED_TELEPORT = 2,
@@ -180,7 +180,7 @@ typedef enum vp_seed_reason {
 typedef struct vp_seed {
     uint32_t struct_size;
     int32_t  reason;        /* vp_seed_reason */
-    vp_pose  pose;          /* prop 原点处的位姿；低于地形或陷在静态盒里时整体抬到其上 */
+    vp_pose  pose;          /* prop 原点处的位置和朝向；低于地形或陷在固定碰撞盒里时整体抬到其上 */
     float    linvel[3];     /* 质心线速度 */
     float    angvel[3];
 } vp_seed;
@@ -197,15 +197,15 @@ typedef enum vp_vehicle_flags {
     VP_VF_INVERTED   = 1 << 1,  /* 倒扣 */
     VP_VF_GROUNDED   = 1 << 2,
     VP_VF_SLEEPING   = 1 << 3,
-    VP_VF_FROZEN     = 1 << 4,  /* 离场冻结，不在物理世界中 */
-    VP_VF_DISABLED   = 1 << 5,  /* 熔断停用，须 vp_vehicle_seed 恢复 */
-    VP_VF_POSE_DIRTY = 1 << 6   /* 位姿自上次读取后有变化，需要写回 prop */
+    VP_VF_FROZEN     = 1 << 4,  /* 远处冻结，不在物理世界中 */
+    VP_VF_DISABLED   = 1 << 5,  /* 异常保护停用，须 vp_vehicle_seed 恢复 */
+    VP_VF_POSE_DIRTY = 1 << 6   /* 位置和朝向自上次读取后有变化，需要写回 prop */
 } vp_vehicle_flags;
 
 typedef struct vp_vehicle_state {
     uint32_t struct_size;
     uint32_t flags;
-    vp_pose  pose;          /* 插值后的 prop 原点位姿，直接写回 */
+    vp_pose  pose;          /* 插值后的 prop 原点位置和朝向，直接写回 */
     float    quat[4];       /* x y z w，相邻两帧恒在同一半球 */
     float    euler_deg[3];  /* x 俯仰, y 横滚, z 偏航，逐帧解绕，可超出 +-180 */
     float    linvel[3];
@@ -215,23 +215,23 @@ typedef struct vp_vehicle_state {
 } vp_vehicle_state;
 
 typedef enum vp_event_type {
-    VP_EV_COLLISION = 1,    /* a 与 b；b 的含义由 layer_b 决定：载具为句柄，人马为 vp_agent.id，地形与静态体为 0 */
+    VP_EV_COLLISION = 1,    /* a 与 b；b 的含义由 layer_b 决定：载具为句柄，人马为 vp_agent.id，地形与固定物体为 0 */
     VP_EV_OVERTURNED = 2,
     VP_EV_RECOVERED = 3,    /* 自行翻正，或在倾覆状态下被 vp_vehicle_seed 重新放置；与 OVERTURNED 成对出现 */
     VP_EV_FROZEN = 4,
     VP_EV_THAWED = 5,
-    VP_EV_FAULT = 6         /* 数值熔断；value 为连续次数 */
+    VP_EV_FAULT = 6         /* 数值异常保护；value 为连续次数 */
 } vp_event_type;
 
 typedef struct vp_event {
     int32_t   type;
-    uint32_t  tick;         /* 产生事件的子步序号 */
+    uint32_t  tick;         /* 产生事件的物理步序号 */
     vp_handle a;
     vp_handle b;
     uint32_t  layer_b;
     float     point[3];
     float     normal[3];    /* 由 b 指向 a */
-    float     impulse;      /* N*s，撞击开始后 3 个子步内的法向冲量之和；人马：双方约化质量 * rel_speed */
+    float     impulse;      /* N*s，撞击开始后 3 个物理步内的法向冲量之和；人马：双方约化质量 * rel_speed */
     float     rel_speed;    /* m/s，沿法线的最大接近速度 */
     float     value;        /* 人马碰撞：接近速度中由载具自身运动贡献的部分，m/s */
 } vp_event;
@@ -256,7 +256,7 @@ typedef struct vp_terrain_desc {
 typedef struct vp_stats {
     uint32_t struct_size;
     uint32_t vehicles;
-    uint32_t bodies;          /* 物理世界内的刚体数，含静态体与地形 */
+    uint32_t bodies;          /* 物理世界内的刚体数，含固定物体与地形 */
     uint32_t statics;
     uint32_t active;          /* 未休眠且未冻结的载具数 */
     uint32_t manifolds;
@@ -264,8 +264,8 @@ typedef struct vp_stats {
     uint32_t events_high_water;
     uint32_t events_dropped;
     uint32_t events_capacity;
-    uint32_t tick;            /* 累计子步数 */
-    uint32_t faults;          /* 累计熔断次数 */
+    uint32_t tick;            /* 累计物理步数 */
+    uint32_t faults;          /* 累计异常保护次数 */
     float    dropped_time;    /* s，被钳制丢弃的累计时间 */
     float    step_us_last;    /* 最近一次 vp_step 的 CPU 用时 */
     float    step_us_avg;     /* 指数滑动平均 */
@@ -307,7 +307,7 @@ VP_API int32_t VP_CALL vp_vehicle_state_get(vp_handle h, vp_vehicle_state* out);
 
 /* ---- 推进 ---- */
 VP_API int32_t VP_CALL vp_focus_set(const float pos[3]);  /* 冻结半径的圆心，通常是玩家位置 */
-VP_API int32_t VP_CALL vp_step(float frame_dt);           /* 返回执行的子步数，或负的错误码 */
+VP_API int32_t VP_CALL vp_step(float frame_dt);           /* 返回执行的物理步数，或负的错误码 */
 /* 在 vp_step 之后逐载具调用，传入它附近的全部人马。接近速度由相邻两次调用的位置求出，
  * 因此随车移动的人不算被撞。新产生的撞击进入事件队列；返回其数量。
  * 载具的 response_mask 含 VP_LAYER_AGENT 时才因撞击减速，默认不含。 */

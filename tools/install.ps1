@@ -29,13 +29,13 @@ foreach ($t in $targets) {
 # 在游戏里实测过的原件的 SHA256。其他版本只要导出表匹配也能装，但会给出警告；-TestedOnly 时拒绝。
 $tested = @{
     '259E5609FD25B72B64A539CC82697E6803054EFFD81259A591634BC9B069FC4A' = 'WSE2 1.1.1.8 lua51.dll'
-    '9C7C3FC725B9AC78BB2C3B9287CBBB1EDB671029764C9840A7384901B6DBE537' = 'WSE2 1.1.5.8 lua51.dll'
-    '5DE855D3518BBD78E83728C280EC63FECDEFDC9C60762B460AD34C5A073C7A61' = 'WSE2 1.1.5.8 lua5164.dll'
+    '9C7C3FC725B9AC78BB2C3B9287CBBB1EDB671029764C9840A7384901B6DBE537' = 'WSE2 1.1.5.7～1.1.5.9 lua51.dll'
+    '5DE855D3518BBD78E83728C280EC63FECDEFDC9C60762B460AD34C5A073C7A61' = 'WSE2 1.1.5.7～1.1.5.9 lua5164.dll'
 }
 $moduleDir = Join-Path $GameDir "Modules\$Module"
 $luaDir = Join-Path $moduleDir 'lua'
-$scripts = 'vphys_glue.lua', 'vphys_ffi.lua', 'vphys_selftest.lua'
-$mainLine = 'dofile("vphys_glue.lua").attach()'
+$scripts = 'vphys_game.lua', 'vphys_ffi.lua', 'vphys_selftest.lua'
+$mainLine = 'dofile("vphys_game.lua").attach()'
 $appended = "`r`n$mainLine`r`n"
 # 只在不存在时新建的文件。清单只记录名称，卸载时只认这张表里的名称，不使用清单中的路径。
 $manifest = Join-Path $luaDir 'vphys_installed.txt'
@@ -88,7 +88,7 @@ function Read-Pe([string] $path) {
     @{ Arch = $arch; Names = @($names) }
 }
 
-# 桥的导出项写着“转发到 …_wse2”，以此与 WSE2 自带的 DLL 区分。
+# 代理 DLL 的导出项写着“转发到 …_wse2”，以此与 WSE2 自带的 DLL 区分。
 function Test-Bridge([string] $path) {
     (Test-Path -LiteralPath $path) -and [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($path)).Contains('_wse2.luaL_newstate')
 }
@@ -172,7 +172,7 @@ if (-not (Test-Path "$moduleDir\module.ini")) { throw "找不到模组 $moduleDi
 foreach ($t in $targets) {
     $t.NewBridge = Get-Built $t.Arch "$($t.Lua).dll"
     $t.NewEngine = Get-Built $t.Arch $t.Engine
-    # 不是桥就是 WSE2 的原件：首次安装，或 WSE2 更新后覆盖了桥。
+    # 不是代理 DLL 就是 WSE2 的原件：首次安装，或 WSE2 更新后覆盖了代理 DLL。
     $t.Fresh = (Test-Path -LiteralPath $t.Bridge) -and -not (Test-Bridge $t.Bridge)
     if (-not $t.Fresh -and -not (Test-Path -LiteralPath $t.Original)) { throw "找不到 WSE2 的 $($t.Lua).dll，重新安装 WSE2。" }
     $source = if ($t.Fresh) { $t.Bridge } else { $t.Original }
@@ -186,7 +186,7 @@ foreach ($t in $targets) {
         $known = (Read-Pe $t.NewBridge).Names
         $missing = @((Read-Pe $t.Bridge).Names | Where-Object { $known -cnotcontains $_ })
         if ($missing) {
-            throw "这个 WSE2 版本的 $($t.Lua).dll 有 $($missing.Count) 个桥没有转发的函数，例如 $(($missing | Select-Object -First 3) -join ', ')。按 docs/distribution.md 的「适配新的 WSE2 版本」重新生成转发表。"
+            throw "这个 WSE2 版本的 $($t.Lua).dll 有 $($missing.Count) 个代理 DLL 没有转发的函数，例如 $(($missing | Select-Object -First 3) -join ', ')。按 docs/distribution.md 的「适配新的 WSE2 版本」重新生成转发表。"
         }
     }
 }

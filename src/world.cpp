@@ -13,14 +13,14 @@
 namespace vphys {
 namespace {
 
-constexpr uint32_t kFreezeInterval = 30;      // 子步；冻结检查的间隔
-constexpr btScalar kBurialDepth = btScalar(0.5);  // m；质心低于地形超过此值按熔断处理
-constexpr btScalar kStaticDepth = btScalar(0.25);  // m；种子化时与静态盒的穿透超过此值就抬到盒顶
+constexpr uint32_t kFreezeInterval = 30;      // 物理步；冻结检查的间隔
+constexpr btScalar kBurialDepth = btScalar(0.5);  // m；质心低于地形超过此值按异常保护处理
+constexpr btScalar kStaticDepth = btScalar(0.25);  // m；放置时与固定碰撞盒的穿透超过此值就抬到盒顶
 constexpr btScalar kGroundNormalZ = btScalar(0.5);
 constexpr btScalar kImpactSpeed = btScalar(0.8);  // m/s；低于此接近速度的接触不算撞击
 constexpr btScalar kBorderThickness = btScalar(5);  // m；挡墙的半厚度
 constexpr btScalar kBorderHeight = btScalar(100);   // m；挡墙高出地形最高点的高度
-constexpr uint32_t kImpactWindow = 3;             // 子步；撞击冲量的累计窗口
+constexpr uint32_t kImpactWindow = 3;             // 物理步；撞击冲量的累计窗口
 constexpr btScalar kAgentMargin = btScalar(0.1);  // m；引擎会让人马停在碰撞体外一点，留出的接触余量
 constexpr double kAgentMemory = 0.25;             // s；人马离开这么久后丢弃它的上一次位置
 constexpr uint32_t kMaxAgents = 1024;
@@ -30,7 +30,7 @@ vp_handle handle_of(const btCollisionObject* o) { return static_cast<vp_handle>(
 uint32_t response_of(const btCollisionObject* o) { return static_cast<uint32_t>(o->getUserIndex2()); }
 uint32_t layer_of(const btCollisionObject* o) { return static_cast<uint32_t>(o->getUserIndex3()); }
 
-// 同一对物体的键，与 a、b 的先后无关。地形与静态体按层合并：
+// 同一对物体的键，与 a、b 的先后无关。地形与固定物体按层合并：
 // 层值小于 16，不会与代数至少为 1 的句柄冲突。
 uint64_t pair_key(vp_handle a, vp_handle b, uint32_t layer_b) {
     const uint32_t other = b ? b : layer_b;
@@ -91,7 +91,7 @@ World::World(const vp_config& config)
       terrain_enabled_(config.terrain_collision != 0),
       slots_(static_cast<size_t>(config.max_vehicles)) {
     world_.setGravity(btVector3(0, 0, -config.gravity));
-    world_.setForceUpdateAllAabbs(false);  // 默认每个子步刷新所有包围盒，城镇的两千多个静态盒会占去大部分时间
+    world_.setForceUpdateAllAabbs(false);  // 默认每个物理步刷新所有包围盒，城镇的两千多个固定碰撞盒会占去大部分时间
     btContactSolverInfo& info = world_.getSolverInfo();
     info.m_numIterations = config.solver_iterations;
     info.m_erp = config.erp;
@@ -366,7 +366,7 @@ btScalar World::burial(const Vehicle& v, const btTransform& body) const {
     return depth;
 }
 
-// 车身伸出地形边界时，返回水平挪回界内的位移。留在原处会被四周的挡墙挤出，触发熔断。
+// 车身伸出地形边界时，返回水平挪回界内的位移。留在原处会被四周的挡墙挤出，触发异常保护。
 btVector3 World::shift_inside(const Vehicle& v, const btTransform& body) const {
     btVector3 shift(0, 0, 0);
     if (!terrain_shape_ || !terrain_enabled_) return shift;
@@ -386,7 +386,7 @@ btVector3 World::shift_inside(const Vehicle& v, const btTransform& body) const {
     return shift;
 }
 
-// 种子化位置落在建筑里时，返回抬到盒顶所需的高度。留在原处会被求解器以每步数米的速度挤出，触发熔断。
+// 放置位置落在建筑里时，返回抬到盒顶所需的高度。留在原处会被求解器以每步数米的速度挤出，触发异常保护。
 btScalar World::rise_above_statics(Vehicle& v, btTransform body) {
     struct Deepest : btCollisionWorld::ContactResultCallback {
         btScalar depth = 0;
@@ -548,7 +548,7 @@ int32_t World::test_agents(vp_handle handle, const vp_agent* agents, uint32_t co
         }
     };
 
-    // 引擎里看到的是插值后的位姿，刚体在它之前不到一个子步。检测在刚体处进行，人马按相对位置搬过去。
+    // 引擎里看到的是插值后的位置和朝向，刚体在它之前不到一个物理步。检测在刚体处进行，人马按相对位置搬过去。
     const btVector3 com(v->desc.com[0], v->desc.com[1], v->desc.com[2]);
     const btTransform simulated = v->body->getWorldTransform() * btTransform(btQuaternion::getIdentity(), -com);
     const btTransform shift = simulated * v->published.inverse();
@@ -690,8 +690,8 @@ void World::drive(Vehicle& v) {
     v.body->applyTorque(basis * (local * v.inertia));
 }
 
-// 熔断：位姿或速度非有限、单子步位移超过限速允许的范围、或陷入地形以下时，
-// 回到最近一个合格位姿并清零速度。
+// 异常保护：位置和朝向或速度非有限、单物理步位移超过限速允许的范围、或陷入地形以下时，
+// 回到最近一个合格位置和朝向并清零速度。
 void World::check_integrity(Vehicle& v) {
     btRigidBody& body = *v.body;
     const btTransform now = body.getWorldTransform();

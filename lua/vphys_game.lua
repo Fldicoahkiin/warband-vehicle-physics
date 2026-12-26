@@ -1,6 +1,6 @@
--- prop 与刚体的胶水层：注册、下发指令、推进、写回、分发事件。
+-- prop 与刚体的游戏脚本：注册、下发指令、推进、写回、分发事件。
 --
--- 状态权威在 DLL。游戏到 DLL 的位姿写入只发生在 register / teleport / reset / 任务开始；
+-- 状态权威在 DLL。游戏到 DLL 的位置和朝向写入只发生在 register / teleport / reset / 任务开始；
 -- 每帧只有 DLL 到 prop 的单向写回。本文件不做物理运算。
 
 local cfg = dofile("vphys_config.lua")
@@ -119,7 +119,7 @@ end
 
 ---------------------------------------------------------------- 载具
 
--- 以 prop 当前位姿注册。返回载具记录，失败返回 nil。
+-- 以 prop 当前位置和朝向注册。返回载具记录，失败返回 nil。
 function M.register(prop, type_name)
     if not world or type(prop) ~= "number" or type(type_name) ~= "string" then return nil end
     if world.by_prop[prop] then return world.by_prop[prop] end
@@ -172,7 +172,7 @@ function M.reset(prop)
     return seed(vehicle, SEED.reset, pos)
 end
 
--- 入参校验与去抖：非数值视为 0，与上次相同则不下发。
+-- 入参校验、忽略重复指令：非数值视为 0，与上次相同则不下发。
 function M.control(prop, throttle, steer, brake)
     local vehicle = world and world.by_prop[prop]
     if not vehicle then return end
@@ -217,13 +217,13 @@ end
 function M.vehicles() return world and world.list or {} end
 function M.running() return world ~= nil end
 
--- callback(name, vehicle, other, event)；other 为 nil 时对方是地形、静态体，或编号为 event.agent 的人马。
+-- callback(name, vehicle, other, event)；other 为 nil 时对方是地形、固定物体，或编号为 event.agent 的人马。
 function M.on_event(callback) listeners[#listeners + 1] = callback end
 
 ---------------------------------------------------------------- 场景几何
 
 -- 用两个查询区分地形与建筑：distance_to_terrain 只看地形，set_z_to_ground_level 还包含 prop。
--- 高度场只用地形；两者之差超过阈值的格子合并成静态盒。
+-- 高度场只用地形；两者之差超过阈值的格子合并成固定碰撞盒。
 local function scan_scene(props)
     local settings = cfg.terrain
     local probe = game.pos.new()
@@ -346,7 +346,7 @@ local function start()
     local player = game.get_player_agent_no(0)
     if not check("init", native.init(mode, player or -1)) then return end
 
-    -- 先收集场景里已有的载具 prop，再采样场景，最后生成演示载具，避免把载具扫进静态体。
+    -- 先收集场景里已有的载具 prop，再采样场景，最后生成演示载具，避免把载具扫进固定物体。
     local found = {}
     for name, type_name in pairs(cfg.vehicles) do
         local kind = game.const[name]
@@ -524,7 +524,7 @@ local function raise_dust(vehicle)
     burst(effects.dust, o.x, o.y, world.ground(o.x, o.y) + 0.1, effects.dust_strength * math.min(1, speed / 10))
 end
 
--- 冻结期间其他脚本可能移动了 prop；唤醒时若位置不同，以 prop 为准重新种子化。
+-- 冻结期间其他脚本可能移动了 prop；唤醒时若位置不同，以 prop 为准重新读取。
 local function realign(vehicle)
     if not game.prop_instance_is_valid(vehicle.prop) then return M.unregister(vehicle.prop) end
     local pos = prop_pose(vehicle.prop)
@@ -725,11 +725,11 @@ end
 
 -- 在配置的任务模板上挂触发器。整个进程只挂一次，重复调用返回第一次的接口。
 function M.attach()
-    if package.loaded.vphys_glue then
+    if package.loaded.vphys_game then
         log("attach() called again, keeping the first instance")
-        return package.loaded.vphys_glue
+        return package.loaded.vphys_game
     end
-    package.loaded.vphys_glue = M
+    package.loaded.vphys_game = M
     local on_start = guarded("start", start)
     local on_stop = guarded("stop", stop)
     local on_tick = guarded("tick", function() if world then tick() end end)

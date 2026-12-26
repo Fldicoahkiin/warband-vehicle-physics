@@ -30,8 +30,8 @@ struct Vehicle {
     btScalar com_height = 0;   // 质心到最低形状点的距离
     btVector3 inertia{0, 0, 0};
 
-    btTransform previous;      // 上一子步的刚体变换，用于插值
-    btTransform last_good;     // 最近一个通过熔断检查的变换
+    btTransform previous;      // 上一物理步的刚体变换，用于插值
+    btTransform last_good;     // 最近一个通过异常保护检查的变换
     btVector3 pre_linvel{0, 0, 0};  // 求解前的速度，用于计算接近速度
     btVector3 pre_angvel{0, 0, 0};
 
@@ -98,7 +98,7 @@ private:
         std::unique_ptr<btRigidBody> body;
     };
 
-    // 一次撞击的冲量分布在相邻几个子步里，累计 kImpactWindow 个子步后才成为事件。
+    // 一次撞击的冲量分布在相邻几个物理步里，累计 kImpactWindow 个物理步后才成为事件。
     struct Impact {
         vp_event event;
         uint32_t until;
@@ -157,7 +157,7 @@ private:
 
     EventQueue events_;
     std::vector<Impact> impacts_;
-    std::unordered_map<uint64_t, uint32_t> last_collision_;  // 物体对 -> 最近一次事件的子步序号
+    std::unordered_map<uint64_t, uint32_t> last_collision_;  // 物体对 -> 最近一次事件的物理步序号
 
     bool has_focus_ = false;
     btVector3 focus_{0, 0, 0};

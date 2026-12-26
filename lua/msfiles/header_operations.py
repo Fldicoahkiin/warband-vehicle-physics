@@ -1,4 +1,4 @@
-# 胶水层用到的模块系统操作号。模组已有自己的 header_operations.py 时用模组的，不用这一份。
+# 游戏脚本用到的模块系统操作号。模组已有自己的 header_operations.py 时用模组的，不用这一份。
 
 try_for_agents = 12
 try_for_prop_instances = 16

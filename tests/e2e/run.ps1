@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  端到端测试：建一个测试模组，自动开新战役、进入战斗、运行一个场景，按日志判定通过与否。
+  实战测试：建一个测试模组，自动开新战役、进入战斗、运行一个场景，按日志判定通过与否。
 .DESCRIPTION
   从 -Module 复制出测试模组 vphys_e2e，装好本工程和驱动脚本，再启动游戏。原模组不会被改动。
   测试期间游戏占用屏幕、鼠标和键盘。需要桌面会话，不能在 SSH 或服务里运行。
@@ -10,6 +10,8 @@
   .\tests\e2e\run.ps1 -GameDir 'D:\Games\MountBlade Warband'
 .EXAMPLE
   .\tests\e2e\run.ps1 -GameDir 'D:\Games\MountBlade Warband' -Arch x86 -Battle streets
+.EXAMPLE
+  .\tests\e2e\run.ps1 -GameDir 'D:\Games\MountBlade Warband' -Module Pendor -NewGameButton 0.144, 0.331
 .EXAMPLE
   .\tests\e2e\run.ps1 -GameDir 'D:\Games\MountBlade Warband' -Scenario soak -Seconds 1800
 #>
@@ -23,7 +25,9 @@ param(
     [int] $Seconds = 60,
     [string] $ScenarioFile,
     # 测试自己编译的 DLL 时传 .\build，默认用 dist 里的
-    [string] $BinDir
+    [string] $BinDir,
+    # 主菜单「新游戏」的位置，占窗口宽、高的比例。Prophesy of Pendor 用 0.144, 0.331
+    [double[]] $NewGameButton = @(0.144, 0.414)
 )
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
@@ -80,13 +84,13 @@ function Install-Lab {
     }
     Copy-Item "$here\driver.lua" "$lua\e2e_driver.lua"
     Copy-Item $(if ($ScenarioFile) { $ScenarioFile } else { "$here\scenarios\$Scenario.lua" }) "$lua\e2e_scenario.lua"
-    # 驱动脚本用到的引擎操作比胶水层多，操作号表另外给一份完整的
+    # 驱动脚本用到的引擎操作比游戏脚本多，操作号表另外给一份完整的
     Copy-Item "$here\header_operations.py" "$lua\msfiles\header_operations.py" -Force
 
     $config = [IO.File]::ReadAllText("$lua\vphys_config.lua")
     $config = [regex]::Replace($config, 'templates = \{[^}]*\}', "templates = { `"$template`" }").Replace('debug = false', 'debug = true')
     [IO.File]::WriteAllText("$lua\vphys_config.lua", $config)
-    [IO.File]::WriteAllText("$lua\main.lua", "local M = dofile(`"vphys_glue.lua`").attach()`r`ndofile(`"e2e_driver.lua`")(M, dofile(`"e2e_case.lua`"))`r`n")
+    [IO.File]::WriteAllText("$lua\main.lua", "local M = dofile(`"vphys_game.lua`").attach()`r`ndofile(`"e2e_driver.lua`")(M, dofile(`"e2e_case.lua`"))`r`n")
 }
 
 # 游戏一直开着日志，要允许对方同时写。
@@ -109,7 +113,7 @@ function Wait-Log([string] $Pattern, [int] $Timeout) {
 }
 
 # 主菜单与对话按钮的位置，占窗口宽、高的比例。
-$button = @{ NewGame = 0.144, 0.410; Continue = 0.333, 0.651; Dialog = 0.486, 0.640; Attack = 0.486, 0.833 }
+$button = @{ NewGame = $NewGameButton; Continue = 0.333, 0.668; Dialog = 0.486, 0.656; Attack = 0.486, 0.859 }
 function Press([string] $Name) { Send-GameClick $game $button[$Name][0] $button[$Name][1] }
 
 function Enter-Battle {

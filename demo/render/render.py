@@ -181,7 +181,7 @@ class Scene:
         y = ui.event_log(cv, y, self.events, now, self.t0 - 0.05, rows)
         graph(cv, ui.COLUMN_X, y, ui.COLUMN_W, graph_h, self.curve["title"], self.curve["unit"], self.curve["series"], now, (self.t0, self.t1),
               self.curve["bounds"], self.curve.get("marks", ()), self.curve.get("fmt", "%.1f"))
-        ui.solver_bar(cv, film, now, rate, "静态盒 2461" if "statics" in layers else "")
+        ui.solver_bar(cv, film, now, rate, "固定碰撞盒 2461" if "statics" in layers else "")
 
 
 def decode(folder, scene, seconds):

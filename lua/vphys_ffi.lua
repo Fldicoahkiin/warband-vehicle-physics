@@ -1,5 +1,5 @@
--- 备选传输层：通过 LuaJIT ffi 直接调用 DLL，接口与 lua51 桥登记的模块完全相同。
--- 只在 ffi 可用的宿主中使用；WSE2 1.1.1.8 的沙箱没有 ffi，走桥。
+-- 备选调用方式：通过 LuaJIT ffi 直接调用 DLL，接口与 lua51 代理 DLL 登记的模块完全相同。
+-- 只在 ffi 可用的 Lua 环境中使用；WSE2 1.1.1.8 的沙箱没有 ffi，用代理 DLL。
 -- 库路径取自全局 VPHYS_LIBRARY 与 VPHYS_INI，缺省为当前目录。
 
 local ffi = require("ffi")

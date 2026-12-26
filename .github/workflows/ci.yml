@@ -33,7 +33,7 @@ jobs:
       - run: ctest --preset host -E "^(budget|soak)$"
       - name: Glue layer
         working-directory: lua
-        run: luajit ../tests/glue_test.lua ../build/host/vphys_x64.so ../config/vphys.ini
+        run: luajit ../tests/game_script_test.lua ../build/host/vphys_x64.so ../config/vphys.ini
       - name: Models
         working-directory: lua
         run: luajit ../tests/models_test.lua ../build/host/vphys_x64.so ../config/vphys.ini ../config/models.ini

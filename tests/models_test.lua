@@ -1,4 +1,4 @@
--- config/models.ini 里每个模型的无头测试：倾斜落下后停稳、被全速的囚车撞上后移动，有轮的还要能开走。
+-- config/models.ini 里每个模型的不开游戏的测试：倾斜落下后停稳、被全速的囚车撞上后移动，有轮的还要能开走。
 -- 在 lua/ 目录运行：luajit ../tests/models_test.lua <vphys 库> <vphys.ini> <models.ini>
 VPHYS_LIBRARY = arg[1]
 local function read(path) local f = assert(io.open(path, "rb")) local s = f:read("*a") f:close() return s end

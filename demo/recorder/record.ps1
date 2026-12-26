@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  录制一组演示镜头：运行端到端测试并同时录屏、录音，得到同名的 .mp4、.wav、.film。
+  录制一组演示镜头：运行实战测试并同时录屏、录音，得到同名的 .mp4、.wav、.film。
 .DESCRIPTION
   画面用 ffmpeg 的 ddagrab 录主显示器，声音用 loopback.exe 录系统混音。录制从启动游戏开始，
   因此开头包含菜单；.film 里的时间与录像差一个常数，对齐后填进 demo/render/shots.py 的 OFFSET。
