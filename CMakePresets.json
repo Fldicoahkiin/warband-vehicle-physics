@@ -1,0 +1,35 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "win-x86",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "Win32",
+      "binaryDir": "${sourceDir}/build/x86",
+      "cacheVariables": { "VPHYS_EXPECT_BITS": "32" }
+    },
+    {
+      "name": "win-x64",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build/x64",
+      "cacheVariables": { "VPHYS_EXPECT_BITS": "64" }
+    },
+    {
+      "name": "host",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/host",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "win-x86", "configurePreset": "win-x86", "configuration": "Release" },
+    { "name": "win-x64", "configurePreset": "win-x64", "configuration": "Release" },
+    { "name": "host", "configurePreset": "host" }
+  ],
+  "testPresets": [
+    { "name": "win-x86", "configurePreset": "win-x86", "configuration": "Release", "output": { "outputOnFailure": true } },
+    { "name": "win-x64", "configurePreset": "win-x64", "configuration": "Release", "output": { "outputOnFailure": true } },
+    { "name": "host", "configurePreset": "host", "output": { "outputOnFailure": true } }
+  ]
+}
