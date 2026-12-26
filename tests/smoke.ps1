@@ -17,10 +17,18 @@ $ErrorActionPreference = 'Stop'
 $log = Join-Path $GameDir "Modules\$Module\lua\vphys.log"
 if (Get-Process mb_warband* -ErrorAction SilentlyContinue) { throw '战团正在运行，先退出。' }
 
+# 游戏一直开着日志，要允许对方同时写。
+function Read-Shared([string] $Path) {
+    $stream = [IO.File]::Open($Path, 'Open', 'Read', 'ReadWrite')
+    try { (New-Object IO.StreamReader($stream, [Text.Encoding]::UTF8)).ReadToEnd() } finally { $stream.Dispose() }
+}
+
 $failed = 0
+$ran = 0
 foreach ($bits in 64, 32) {
     $exe = Join-Path $GameDir $(if ($bits -eq 64) { 'mb_warband_wse2_x64.exe' } else { 'mb_warband_wse2.exe' })
     if (-not (Test-Path -LiteralPath $exe)) { continue }
+    $ran++
     if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log }
     $game = Start-Process $exe -WorkingDirectory $GameDir -ArgumentList "--module `"$Module`" --no-intro" -PassThru
     $text = ''
@@ -28,7 +36,7 @@ foreach ($bits in 64, 32) {
         $until = (Get-Date).AddSeconds($Timeout)
         while ((Get-Date) -lt $until -and -not $game.HasExited -and $text -notmatch 'attached to|vphys unavailable') {
             Start-Sleep -Milliseconds 500
-            if (Test-Path -LiteralPath $log) { $text = [IO.File]::ReadAllText($log) }
+            if (Test-Path -LiteralPath $log) { $text = Read-Shared $log }
         }
         # 加载完后再停留几秒，确认没有随后崩溃
         if ($text -match 'attached to') { Start-Sleep 5 }
@@ -39,4 +47,5 @@ foreach ($bits in 64, 32) {
     if ($text) { Write-Host $text.TrimEnd() } else { Write-Host '没有生成 vphys.log。' }
     if (-not $ok) { $failed++ }
 }
+if (-not $ran) { throw "$GameDir 里没有 WSE2 的程序" }
 exit [int]($failed -gt 0)

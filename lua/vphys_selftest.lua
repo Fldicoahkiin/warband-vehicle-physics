@@ -16,6 +16,7 @@ return function(M, world, cfg)
     end
     if not (a and b) then
         expect(false, "setup", "needs two carts among %d vehicles", #world.list)
+        log("SELFTEST done:", passed, "passed,", failed, "failed")
         return function() end
     end
 
@@ -54,6 +55,7 @@ return function(M, world, cfg)
     local field = type(cfg.selftest) == "table" and cfg.selftest or open_ground()
     if not field then
         expect(false, "setup", "no open ground near the player")
+        log("SELFTEST done:", passed, "passed,", failed, "failed")
         return function() end
     end
     log(string.format("SELFTEST field at %.0f, %.0f", field.x, field.y))

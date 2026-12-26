@@ -4,6 +4,7 @@
 .DESCRIPTION
   从 -Module 复制出测试模组 vphys_e2e，装好本工程和驱动脚本，再启动游戏。原模组不会被改动。
   测试期间游戏占用屏幕、鼠标和键盘。需要桌面会话，不能在 SSH 或服务里运行。
+  需要两台马车和一块空地的场景不适合 -Battle keep（城堡大厅太小）。
   返回 0 表示全部通过，1 表示有失败，2 表示没有跑完。
 .EXAMPLE
   .\tests\e2e\run.ps1 -GameDir 'D:\Games\MountBlade Warband'
@@ -17,10 +18,12 @@ param(
     [Parameter(Mandatory)] [string] $GameDir,
     [string] $Module = 'Native',
     [ValidateSet('x64', 'x86')] [string] $Arch = 'x64',
-    [ValidateSet('selftest', 'ram', 'soak')] [string] $Scenario = 'selftest',
+    [ValidateSet('selftest', 'ram', 'soak', 'models')] [string] $Scenario = 'selftest',
     [ValidateSet('field', 'streets', 'ladder', 'belfry', 'sally', 'keep', 'raid', 'bandits', 'town')] [string] $Battle = 'field',
     [int] $Seconds = 60,
-    [string] $ScenarioFile
+    [string] $ScenarioFile,
+    # 测试自己编译的 DLL 时传 .\build，默认用 dist 里的
+    [string] $BinDir
 )
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
@@ -55,7 +58,9 @@ function Install-Lab {
     if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }
     Copy-Item -LiteralPath $source $target -Recurse
     if (Test-Path -LiteralPath $lua) { Remove-Item -LiteralPath $lua -Recurse -Force }
-    & "$root\tools\install.ps1" -GameDir $GameDir -Module $lab 6>$null
+    $options = @{ GameDir = $GameDir; Module = $lab }
+    if ($BinDir) { $options.BinDir = $BinDir }
+    & "$root\tools\install.ps1" @options | Out-Null
 
     $site = $sites[$Battle]
     $template = if ($site) { $site.name } else { 'mst_lead_charge' }
@@ -69,6 +74,10 @@ function Install-Lab {
     }
     $case += '}'
     [IO.File]::WriteAllLines("$lua\e2e_case.lua", $case)
+    if ($Scenario -eq 'models') {
+        $kinds = [regex]::Matches([IO.File]::ReadAllText("$root\config\models.ini"), '(?m)^\[vehicle\.(\w+)\]') | ForEach-Object { $_.Groups[1].Value }
+        [IO.File]::WriteAllLines("$lua\e2e_models.txt", [string[]] $kinds)
+    }
     Copy-Item "$here\driver.lua" "$lua\e2e_driver.lua"
     Copy-Item $(if ($ScenarioFile) { $ScenarioFile } else { "$here\scenarios\$Scenario.lua" }) "$lua\e2e_scenario.lua"
     # 驱动脚本用到的引擎操作比胶水层多，操作号表另外给一份完整的
@@ -80,7 +89,12 @@ function Install-Lab {
     [IO.File]::WriteAllText("$lua\main.lua", "local M = dofile(`"vphys_glue.lua`").attach()`r`ndofile(`"e2e_driver.lua`")(M, dofile(`"e2e_case.lua`"))`r`n")
 }
 
-function Read-Log { if (Test-Path -LiteralPath $log) { [IO.File]::ReadAllText($log) } else { '' } }
+# 游戏一直开着日志，要允许对方同时写。
+function Read-Shared([string] $Path) {
+    $stream = [IO.File]::Open($Path, 'Open', 'Read', 'ReadWrite')
+    try { (New-Object IO.StreamReader($stream, [Text.Encoding]::UTF8)).ReadToEnd() } finally { $stream.Dispose() }
+}
+function Read-Log { if (Test-Path -LiteralPath $log) { Read-Shared $log } else { '' } }
 
 function Wait-Log([string] $Pattern, [int] $Timeout) {
     $until = (Get-Date).AddSeconds($Timeout)
@@ -114,14 +128,20 @@ function Enter-Battle {
 
 $game = $null
 $status = 2
+# 测试用仓库里的物理参数，结束后放回用户自己的
+$ini = Join-Path $GameDir 'vphys.ini'
+$saved = if (Test-Path -LiteralPath $ini) { [IO.File]::ReadAllBytes($ini) }
 try {
     Install-Lab
+    $physics = [IO.File]::ReadAllText("$root\config\vphys.ini")
+    if ($Scenario -eq 'models') { $physics += "`n" + [IO.File]::ReadAllText("$root\config\models.ini") }
+    [IO.File]::WriteAllText($ini, $physics)
     $settings = Join-Path ([IO.Path]::GetTempPath()) 'vphys_e2e'
     New-Item -ItemType Directory -Force $settings | Out-Null
     [IO.File]::WriteAllText("$settings\rgl_config.ini", "[General]`r`nbFirstRun=false`r`n")
     $game = Start-Process $exe -WorkingDirectory $GameDir -PassThru -ArgumentList "--module $lab --no-intro --config-path `"$settings\\`""
     Enter-Battle
-    if (Wait-Log 'SELFTEST done: \d+ passed|E2E RESULT \d+ passed' ($Seconds + 120)) {
+    if (Wait-Log 'SELFTEST done: \d+ passed|E2E RESULT \d+ passed' $(if ($Scenario -eq 'models') { 900 } else { $Seconds + 120 })) {
         $result = [regex]::Match((Read-Log), '(?:SELFTEST done:|E2E RESULT) (\d+) passed, (\d+) failed')
         $status = if ([int] $result.Groups[1].Value -gt 0 -and $result.Groups[2].Value -eq '0') { 0 } else { 1 }
     }
@@ -129,6 +149,7 @@ try {
 catch { Write-Warning $_.Exception.Message }
 finally {
     if ($game -and -not $game.HasExited) { Stop-Process -Id $game.Id -Force; $game.WaitForExit() }
+    if ($saved) { [IO.File]::WriteAllBytes($ini, $saved) }
     (Read-Log) -split "`r?`n" | Where-Object { $_ -match 'SELFTEST|E2E|vphys ready|vehicles registered|ERROR' } | ForEach-Object { Write-Host $_ }
 }
 Write-Host ('{0}：{1} {2} {3} {4}' -f @('通过', '失败', '没有跑完')[$status], $Module, $Arch, $Battle, $Scenario)

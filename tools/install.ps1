@@ -94,10 +94,11 @@ function Test-Bridge([string] $path) {
 }
 
 function Get-Built([string] $arch, [string] $file) {
-    $folders = if ($BinDir) { , "$BinDir\$arch" } else { "$root\dist\$arch", "$root\build\$arch\Release" }
+    $folders = if ($BinDir) { "$BinDir\$arch", "$BinDir\$arch\Release" } else { "$root\dist\$arch", "$root\build\$arch\Release" }
     $found = $folders | ForEach-Object { "$_\$file" } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     if (-not $found) { throw "找不到 $arch 版的 $file。先构建：cmake --preset win-$arch; cmake --build --preset win-$arch" }
     if ((Read-Pe $found).Arch -ne $arch) { throw "$found 不是 $arch 版。" }
+    Write-Host "使用 $found"
     $found
 }
 

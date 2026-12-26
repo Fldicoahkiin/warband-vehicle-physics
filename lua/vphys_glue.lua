@@ -723,8 +723,13 @@ local function guarded(name, body)
     end
 end
 
--- 在配置的任务模板上挂触发器。整个进程只需调用一次。
+-- 在配置的任务模板上挂触发器。整个进程只挂一次，重复调用返回第一次的接口。
 function M.attach()
+    if package.loaded.vphys_glue then
+        log("attach() called again, keeping the first instance")
+        return package.loaded.vphys_glue
+    end
+    package.loaded.vphys_glue = M
     local on_start = guarded("start", start)
     local on_stop = guarded("stop", stop)
     local on_tick = guarded("tick", function() if world then tick() end end)

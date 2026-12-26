@@ -124,10 +124,16 @@ function io.open(path, mode)
     return { read = function() return text end, lines = function() return text:gmatch("[^\r\n]+") end, close = function() end }
 end
 
+-- 每次都当作新启动的游戏
+local function load_glue()
+    package.loaded.vphys_glue = nil
+    return dofile("vphys_glue.lua")
+end
+
 print("[prop flags]")
 local function message_with(files)
     module_files, engine.message = files, nil
-    dofile("vphys_glue.lua").attach()
+    load_glue().attach()
     engine.triggers[-20]()
     return tostring(engine.message)
 end
@@ -142,8 +148,9 @@ text = message_with { ["../scene_props.txt"] = plain, ["../module.ini"] = "disab
 expect(text:find("spr_cart"), "warns when the module-wide setting is off", text)
 module_files = {}
 
-local glue = dofile("vphys_glue.lua")
+local glue = load_glue()
 glue.attach()
+expect(dofile("vphys_glue.lua").attach() == glue, "a second attach returns the first instance", "")
 
 print("[start]")
 engine.placed = 12

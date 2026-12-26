@@ -22,6 +22,7 @@ $ffmpeg = (Get-Command ffmpeg).Source
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path -LiteralPath $Out).Path
 
+if (Get-Process mb_warband* -ErrorAction SilentlyContinue) { throw '战团正在运行，先退出。' }
 $scenario = Join-Path $Out "$Shots.lua"
 [IO.File]::WriteAllText($scenario, [IO.File]::ReadAllText("$here\shots\$Shots.lua") + "`n" + [IO.File]::ReadAllText("$here\film.lua"))
 
@@ -31,9 +32,16 @@ $screen = Start-Process $ffmpeg -PassThru -WindowStyle Hidden -ArgumentList '-y'
 $sound = if (Test-Path "$here\loopback.exe") { Start-Process "$here\loopback.exe" -PassThru -WindowStyle Hidden -ArgumentList $Seconds, "`"$Out\$Shots.wav`"" }
 else { Write-Warning '没有 loopback.exe，不录声音。先编译 loopback.c。' }
 
-$battle = if ($Shots -eq 'town') { 'streets' } else { 'field' }
-& "$root\tests\e2e\run.ps1" -GameDir $GameDir -Arch $Arch -Battle $battle -Seconds $Seconds -ScenarioFile $scenario
-$status = $LASTEXITCODE
-Copy-Item (Join-Path $GameDir 'Modules\vphys_e2e\lua\film.txt') "$Out\$Shots.film"
-foreach ($p in $screen, $sound) { if ($p) { $p.WaitForExit() } }
+$done = $false
+try {
+    $battle = if ($Shots -eq 'town') { 'streets' } else { 'field' }
+    & "$root\tests\e2e\run.ps1" -GameDir $GameDir -Arch $Arch -Battle $battle -Seconds $Seconds -ScenarioFile $scenario
+    $status = $LASTEXITCODE
+    Copy-Item (Join-Path $GameDir 'Modules\vphys_e2e\lua\film.txt') "$Out\$Shots.film"
+    $done = $true
+}
+finally {
+    # 正常结束时等录像写完；中途出错就停掉自己启动的录制
+    foreach ($p in $screen, $sound) { if ($p -and -not $p.HasExited) { if ($done) { $p.WaitForExit() } else { Stop-Process -Id $p.Id -Force } } }
+}
 exit $status

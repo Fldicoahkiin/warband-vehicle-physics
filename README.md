@@ -107,13 +107,13 @@ flowchart TD
    }
    ```
 
-4. **第一次 `require("vphys")` 时加载引擎。** 桥从自己所在的目录加载 `vphys_x64.dll`，逐个取出 `vp_*` 函数并核对接口版本。文件缺失、位数不符、缺依赖、版本不符各有不同的错误信息，见 [失败对照表](#加载失败对照表)。
+4. **WSE2 执行 `Modules\<模组>\lua\main.lua`，它第一次 `require("vphys")` 时加载引擎。** 桥从自己所在的目录加载 `vphys_x64.dll`，逐个取出 `vp_*` 函数并核对接口版本。文件缺失、位数不符、缺依赖、版本不符各有不同的错误信息，见 [失败对照表](#加载失败对照表)。
 5. **沙箱的其余限制不变。** 脚本只多出 `vphys` 这一个固定的模块，仍然不能加载任意 DLL。
 
 <a id="为什么要桥"></a>
 ### 为什么非要桥不可
 
-WSE2 的 Lua 关掉了 `ffi`、`package.loadlib` 和 C 模块加载器，操作表里也没有加载 DLL 的操作。逐项验证见 [核实表 V3～V6](docs/verification.md#已核实)。
+WSE2 的 Lua 关掉了 `ffi`、`package.loadlib` 和 C 模块加载器，模块系统的操作（`header_operations.py`）里也没有加载 DLL 的。逐项验证见 [核实表 V3～V6](docs/verification.md#已核实)。
 
 <a id="数据流"></a>
 ### 每帧发生什么
@@ -155,29 +155,60 @@ WSE2 的 Lua 关掉了 `ffi`、`package.loadlib` 和 C 模块加载器，操作�
 .\build\x64\hello\Release\hello_host.exe .\build\x64\hello\Release\lua5164.dll "return require('hello').add(2, 3) == 5"
 ```
 
-跑通后把 `add` 换成你自己的函数。函数多、依赖重的库，按下面的步骤做成单独的引擎 DLL，桥只负责加载和绑定：
+在游戏里试：
 
-1. **写引擎 DLL。** 只导出 `extern "C"` 函数，只用定长的基本类型和自己的结构体，异常不出 DLL，静态链接 CRT（`/MT`）。照 `include/vphys.h` 和 `src/api.cpp` 的写法：每个结构体首字段是 `struct_size`，每个函数返回错误码，另有一个接口版本函数。
-2. **改桥。** 在 `bridge/lua_bridge.cpp` 里改三处：`VPHYS_FUNCTIONS` 列出你的导出函数；写出对应的 `l_xxx` 绑定；`bridge_openlibs` 里换成你的模块名。绑定函数只用 Lua C API 取参数、压返回值，最小的一个是这样：
+1. 备份游戏目录里的 `lua5164.dll`。装过 vphys 的话先卸载，两者用的是同一个文件名。
+2. 原件改名为 `lua5164_wse2.dll`，把编译出的 `lua5164.dll` 放进去。
+3. 把 `main.lua` 放到 `Modules\<模组>\lua\`。WSE2 启动时会执行每个模组的这个文件，它就是你的 Lua 代码的起点。
+4. 启动 `mb_warband_wse2_x64.exe --module <模组>`，同一目录里会出现 `hello.txt`。还原时删掉这个 DLL，把原件改回原名。
 
-   ```cpp
-   // focus(x, y, z)
-   int __cdecl l_focus(lua_State* L) {
-       const float at[3] = {number(L, 1), number(L, 2), number(L, 3)};
-       return success(L, vp.vp_focus_set(at));   // 失败时返回 nil, code, message
-   }
-   ```
+跑通后把 `add` 换成你自己的函数。只有几个函数时，全写在这一个 DLL 里就够了。
 
-3. **生成转发表。** 对着目标 WSE2 版本的原件运行 `tools/gen_forwards.py`，把 `lua_forwards.h` 重新生成一遍。
-4. **两种位数各编一份。** 64 位程序用 `lua5164.dll`，32 位程序用 `lua51.dll`，都从 `CMakePresets.json` 的预设出。
-5. **安装时改名原件，不要删。** `lua5164.dll` 改成 `lua5164_wse2.dll`，再放入桥和引擎 DLL。`tools/install.ps1` 做了这件事，还会比对导出表、记录新建的文件以便卸载。
-6. **在 Lua 里先查再用。** WSE2 找不到模块时 `require` 会直接结束进程，`pcall` 拦不住：
+<a id="独立引擎"></a>
+### 库比较大时，做成单独的引擎 DLL
 
-   ```lua
-   if package.preload.vphys then
-       local native = require("vphys")
-   end
-   ```
+本工程就是这种结构：桥只负责加载和绑定，物理在 `vphys_x64.dll` 里，更新引擎不用动桥。从 `bridge/lua_bridge.cpp` 改起：
+
+| 位置 | 改成 |
+|---|---|
+| `#include "vphys.h"` | 你的头文件 |
+| `VPHYS_FUNCTIONS` | 你的导出函数清单，加载时逐个取地址 |
+| `load_vphys()` | 你的 DLL 名和配置文件名；`vp_api_version` 换成你的版本检查 |
+| `failure()` | 取错误文字的方式，这里用的是 `vp_last_error` |
+| `l_init`、`l_step` 等 | 你的绑定函数 |
+| `l_open()` 里的函数表 | 名字到绑定函数的对应。没列进去的函数在 Lua 里不存在 |
+| `bridge_openlibs()` | 模块名 `vphys` |
+| `CMakeLists.txt` | 引擎目标的名字和源文件 |
+
+绑定函数只用 Lua C API 取参数、压返回值：
+
+```cpp
+// focus(x, y, z)
+int __cdecl l_focus(lua_State* L) {
+    const float at[3] = {number(L, 1), number(L, 2), number(L, 3)};
+    return success(L, vp.vp_focus_set(at));   // 失败时返回 nil, code, message
+}
+```
+
+引擎 DLL 的接口照 `include/vphys.h` 的写法最省事：只导出 `extern "C"` 函数；结构体只用定长字段，由调用方填大小的结构体首字段是 `struct_size`；会失败的函数返回错误码；异常不出 DLL；静态链接 CRT（`/MT`）；另有一个返回接口版本的函数。
+
+**转发表**不用重新生成。`bridge/lua_forwards.h` 是 32 位与 64 位原件导出的并集，已覆盖 WSE2 1.1.1.8 到 1.1.5.8。只有新版 WSE2 增加了导出、安装脚本报缺函数时才需要，命令见 [适配新的 WSE2 版本](docs/distribution.md#适配新的-wse2-版本)。
+
+**安装脚本** `tools/install.ps1` 是为本工程写的，写死了文件名。可以借用的部分是改名原件、比对导出表、按清单卸载；引擎名在 `$t.Engine`，脚本清单在 `$scripts` 和 `$optional`，`scene_props.txt` 的处理只有载具才需要。
+
+<a id="脚本怎么跑"></a>
+### Lua 这边怎么写
+
+- **入口**：`Modules\<模组>\lua\main.lua`，启动时执行一次。
+- **每帧回调**：`game.addTrigger("mst_任务模板", 0, 0, 0, 函数)`，间隔 0 表示每帧。任务开始与结束用触发器 -20 和 -19。
+- **引擎操作**：`game.操作名(...)`，编号来自 `lua\msfiles\header_operations.py`；场景物件、音效等常量在 `game.const`，来自同目录的 `ID_*.py`。安装脚本会从模组的 txt 文件生成它们。
+- **先查再用**：WSE2 找不到模块时 `require` 会直接结束进程，`pcall` 拦不住：
+
+  ```lua
+  if package.preload.vphys then
+      local native = require("vphys")
+  end
+  ```
 
 三个容易踩的坑：
 
@@ -193,7 +224,8 @@ WSE2 的 Lua 关掉了 `ffi`、`package.loadlib` 和 C 模块加载器，操作�
 1. 在 `vphys_config.lua` 的 `templates` 里加任务模板名，在 `vehicles` 里把 prop 名映射到载具类型，并把 `demo.count` 设为 0。原版战役可用的模板名见 [下表](#战役模板)。
 2. 在 `module_scene_props.py` 里给载具 prop 加上 `sokf_moveable`。安装脚本会替没有标志的 prop 补上，但重新编译模组后会丢失。
 3. 在 `vphys.ini` 复制 `[vehicle.wagon]` 为 `[vehicle.<类型>]`，按模型尺寸修改 `shape`、`com` 和 `heading`。调法见 [调参](docs/risks.md#调参)。
-4. 需要脚本控制时使用胶水层接口：
+4. 更多现成的形状在 `config/models.ini`：运酒车、攻城塔、投石机、木桶、船，以及 Prophesy of Pendor 的物件，共 29 种。自己的模型用 `tools/shape_from_brf.py` 从 BRF 的碰撞体生成。
+5. 需要脚本控制时，编辑 `Modules\<模组>\lua\main.lua`，把安装脚本写入的 `dofile("vphys_glue.lua").attach()` 那一行换成下面这段：
 
 ```lua
 local vphys = dofile("vphys_glue.lua").attach()
@@ -241,7 +273,7 @@ end)
 | `Modules\<模组>\lua\` | 胶水脚本、`vphys_config.lua`、操作号与常量表 |
 | `Modules\<模组>\scene_props.txt` | 只给 `vehicles` 里的 prop 加 `sokf_moveable` 标志。没有它，玩家和马会穿过移动过的载具。卸载时还原 |
 
-脚本不会覆盖已有的 `vphys.ini`、`vphys_config.lua`、`main.lua` 和 `msfiles`，只更新它自己写入的操作号表。从旧配置升级时，把缺少的内容从 `config/vphys.ini` 与 `lua/vphys_config.lua` 复制过去：`agents` 一节决定车撞人马的伤害，囚车与小推车需要 ini 里的 `[vehicle.prison_cart]`、`[vehicle.handcart]` 和 `vehicles` 里的对应两行。已有 `main.lua` 时在末尾追加一行。
+脚本不会覆盖已有的 `vphys.ini`、`vphys_config.lua`、`main.lua` 和 `msfiles`，只更新它自己写入的操作号表。已有 `main.lua` 时在末尾追加一行。更新版本时配置要自己合并，见 [发放与维护](docs/distribution.md#合并配置)。
 
 <a id="加载失败对照表"></a>
 ## 确认加载与失败对照表
@@ -281,32 +313,53 @@ cmake --build --preset win-x86
 ctest --preset win-x86
 ```
 
-x64 把三处 `win-x86` 换成 `win-x64`。两套输出分别在 `build\x86\Release` 与 `build\x64\Release`；安装脚本优先取 `dist`，其次取 `build`。预设会校验位数，工具链不符时配置阶段就报错。
+x64 把三处 `win-x86` 换成 `win-x64`。两套输出分别在 `build\x86\Release` 与 `build\x64\Release`；
 
-macOS 与 Linux 可以用 `host` 预设运行无头测试，再用 LuaJIT 测试胶水层：
+安装脚本默认用仓库自带的 `dist`。要装自己编译的，加 `-BinDir`：
+
+```powershell
+.\tools\install.ps1 -GameDir 'D:\Games\MountBlade Warband' -Module Native -BinDir .\build
+```
+
+预设会校验位数，工具链不符时配置阶段就报错。
+
+macOS 与 Linux 用 `host` 预设编译物理部分，跑不需要游戏的测试。需要 CMake、Ninja 和 LuaJIT：
 
 ```bash
-cd lua && luajit ../tests/glue_test.lua ../build/host/vphys_x64.dylib ../config/vphys.ini
+cmake --preset host
 ```
+```bash
+cmake --build --preset host
+```
+```bash
+ctest --preset host
+```
+```bash
+cd lua && luajit ../tests/glue_test.lua ../build/host/vphys_x64.so ../config/vphys.ini
+```
+
+macOS 上库文件名是 `vphys_x64.dylib`。
 
 <a id="测试"></a>
 ## 测试
 
-从快到慢四层，前两层不需要游戏：
+从快到慢，前三层不需要游戏：
 
 | 层 | 命令 | 测什么 |
 |---|---|---|
 | 无头物理 | `ctest --preset win-x64` | 21 个场景加内部测试：落地、驾驶、对撞、倾覆、质量比、冻结、事件、性能、长跑 |
 | 胶水层 | `luajit ../tests/glue_test.lua …`，完整命令见 [构建](#构建) | 用模拟的 `game` 表跑真正的胶水脚本 |
+| 模型 | `luajit ../tests/models_test.lua <库> ../config/vphys.ini ../config/models.ini`，在 `lua/` 里运行 | `models.ini` 的每个模型：落地停稳、被撞、能驾驶的开得走 |
 | 冒烟 | `.\tests\smoke.ps1 -GameDir '…'` | 启动游戏到主菜单，确认桥、引擎、脚本都已加载。先安装再运行 |
 | 端到端 | `.\tests\e2e\run.ps1 -GameDir '…'` | 自动开新战役、跳过建角、进入战斗、运行场景、按日志判定 |
 
-端到端测试会从原模组复制出 `Modules\vphys_e2e`，不改动原模组。运行时占用屏幕、鼠标和键盘，要在桌面会话里执行。常用参数：
+端到端测试会从原模组复制出 `Modules\vphys_e2e`，不改动原模组；游戏根目录会装上转发桥和引擎，`vphys.ini` 测完放回原样。还原：运行 `install.ps1 -Module vphys_e2e -Uninstall`，再删掉这个测试模组。运行时占用屏幕、鼠标和键盘，要在桌面会话里执行。常用参数：
 
 | 参数 | 可选值 |
 |---|---|
 | `-Arch` | `x64`、`x86` |
-| `-Scenario` | `selftest`（14 项自检）、`ram`（撞人马）、`soak`（长跑，配合 `-Seconds 1800`） |
+| `-Scenario` | `selftest`（14 项自检）、`ram`（撞人马）、`soak`（长跑，配合 `-Seconds 1800`）、`models`（逐个测 `models.ini` 里的模型） |
+| `-BinDir` | 测自己编译的 DLL 时传 `.\build`，默认用 `dist` |
 | `-Battle` | `field` 野战；原版另有 `streets`、`ladder`、`belfry`、`sally`、`keep`、`raid`、`bandits`、`town` |
 | `-Module` | 默认 `Native`。其他模组用 `field`，例如 Prophesy of Pendor，不需要手动走开局 |
 
@@ -335,16 +388,19 @@ lua/vphys_ffi.lua        备选传输层，供有 ffi 的宿主
 lua/vphys_selftest.lua   游戏内自检，14 项
 lua/msfiles/             操作号表
 config/vphys.ini         物理参数起始值
+config/models.ini        另外 29 种场景模型的形状
 examples/hello/          最小的转发 DLL 示例，附不开游戏的检查程序
 tests/harness.cpp        21 个无头场景与性能测量，只用公开 ABI
 tests/internal.cpp       熔断、计时、队列溢出、姿态连续性
 tests/glue_test.lua      用模拟的 game 表测试胶水层
+tests/models_test.lua    models.ini 的无头测试
 tests/check.h            断言宏
 tests/smoke.ps1          启动游戏，确认加载
 tests/e2e/               进入真实战斗的端到端测试：运行器、游戏内驱动、场景
 demo/                    演示视频：录制脚本、逐帧数据、叠加层渲染
 tools/install.ps1        安装、升级、卸载
 tools/package.ps1        打包随模组发放的文件
+tools/shape_from_brf.py  从 BRF 模型的碰撞体生成物理形状
 tools/gen_forwards.py    从 Lua DLL 的导出表生成转发表
 third_party/bullet3/     Bullet 3.25 的刚体部分源码（zlib 许可），静态编入 DLL
 dist/x86、dist/x64       编译好的 DLL 与测试程序

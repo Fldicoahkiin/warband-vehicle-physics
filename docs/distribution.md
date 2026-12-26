@@ -47,3 +47,13 @@ python tools\gen_forwards.py bridge\lua_forwards.h '<旧版 lua51.dll>' '<新版
 | prop 被移除 | 写回前检查，静止的载具每 0.5 s 检查一次，失效即注销 |
 | 连续 3 帧脚本出错 | 停止本次任务的物理，记录日志 |
 | 离开任务 | 触发器不再执行，世界保留到下一次任务开始或进程退出，最多占用一份 |
+
+<a id="合并配置"></a>
+## 合并配置
+
+安装脚本不覆盖已有的 `vphys.ini` 和 `vphys_config.lua`。更新版本后，对照仓库里的 `config/vphys.ini` 与 `lua/vphys_config.lua` 补上缺少的内容：
+
+| 缺少时的表现 | 补什么 |
+|---|---|
+| 囚车、小推车没有物理 | `vphys.ini` 的 `[vehicle.prison_cart]`、`[vehicle.handcart]`，和 `vphys_config.lua` 里 `vehicles` 的对应两行 |
+| 车撞人马没有伤害 | `vphys_config.lua` 的 `agents` 一节 |

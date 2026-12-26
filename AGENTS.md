@@ -29,7 +29,7 @@ vphys 给《骑马与砍杀：战团》WSE2 加上载具刚体物理。C++ DLL �
 
 ## 命令
 
-不需要游戏，macOS、Linux、Windows 都能跑：
+不需要游戏，macOS 与 Linux 上（需要 CMake、Ninja、LuaJIT；Linux 的库后缀是 `.so`）：
 
 ```bash
 cmake --preset host && cmake --build --preset host && ctest --preset host
@@ -38,7 +38,7 @@ cmake --preset host && cmake --build --preset host && ctest --preset host
 cd lua && luajit ../tests/glue_test.lua ../build/host/vphys_x64.dylib ../config/vphys.ini
 ```
 
-Windows 上编译成品，`win-x64` 换成 `win-x86` 再来一遍：
+Windows 上编译成品（Visual Studio 2022），`win-x64` 换成 `win-x86` 再来一遍：
 
 ```powershell
 cmake --preset win-x64; cmake --build --preset win-x64; ctest --preset win-x64

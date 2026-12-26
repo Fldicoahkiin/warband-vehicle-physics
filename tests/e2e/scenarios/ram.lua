@@ -39,6 +39,11 @@ M.on_event(function(name, vehicle, _, event)
     end
 end)
 
+-- 找不到目标算失败，否则没有骑兵的战斗也会显示通过
+local function miss()
+    failed = failed + 1
+    E2E.logf("FAIL trial %d: no target left", n)
+end
 local function launch(speed) M.teleport(cart.prop, E2E.pose(X, Y - 12, 0.7, 180), 0, speed, 0) end
 
 E2E.frame = function()
@@ -47,7 +52,7 @@ E2E.frame = function()
         n = n + 1
         if not trials[n] then return E2E.finish(passed, failed) end
         target = take(trials[n])
-        if not target then return E2E.logf("trial %d skipped, nobody left", n) end
+        if not target then return miss() end
         hit = nil
         game.agent_set_hit_points(target.body, 100, 0)
         E2E.place(player, X - 20, Y, -90)
