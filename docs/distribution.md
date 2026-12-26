@@ -25,7 +25,7 @@ DLL 必须在游戏根目录，只订阅或只解压到 `Modules` 的模组包�
 给玩家和模组作者下载的包只含本工程的文件与两份许可证，不含游戏或 WSE2 的文件。解压后把游戏文件夹拖到 `install.cmd` 上即可：
 
 ```bash
-git archive --format=zip --prefix=vphys/ -o build/vphys-1.1.zip HEAD LICENSE THIRD_PARTY.md install.cmd README.md README.en.md config lua tools/install.ps1 docs/design.md docs/distribution.md docs/install.md docs/development.md docs/risks.md docs/verification.md docs/milestones.md docs/evidence.md dist/x86/lua51.dll dist/x86/vphys_x86.dll dist/x64/lua5164.dll dist/x64/vphys_x64.dll third_party/bullet3/LICENSE.txt
+git archive --format=zip --prefix=vphys/ -o build/vphys-1.0.zip HEAD LICENSE THIRD_PARTY.md install.cmd README.md README.en.md config lua tools/install.ps1 docs/design.md docs/distribution.md docs/install.md docs/development.md docs/risks.md docs/verification.md docs/milestones.md docs/evidence.md docs/assets dist/x86/lua51.dll dist/x86/vphys_x86.dll dist/x64/lua5164.dll dist/x64/vphys_x64.dll third_party/bullet3/LICENSE.txt
 ```
 
 <a id="适配新的-wse2-版本"></a>
