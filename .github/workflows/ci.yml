@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        preset: [win-x64, win-x86]
+    steps:
+      - uses: actions/checkout@v7
+      - run: cmake --preset ${{ matrix.preset }}
+      - run: cmake --build --preset ${{ matrix.preset }}
+      # budget 与 soak 按绝对耗时判定，共享机器上不稳定，只在本机跑
+      - run: ctest --preset ${{ matrix.preset }} -E "^(budget|soak)$"
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y luajit
+      - run: cmake --preset host
+      - run: cmake --build --preset host
+      - run: ctest --preset host -E "^(budget|soak)$"
+      - name: Glue layer
+        working-directory: lua
+        run: luajit ../tests/glue_test.lua ../build/host/vphys_x64.so ../config/vphys.ini
