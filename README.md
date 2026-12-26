@@ -159,7 +159,7 @@ WSE2 的 Lua 关掉了 `ffi`、`package.loadlib` 和 C 模块加载器，模块�
 
 1. 备份游戏目录里的 `lua5164.dll`。装过 vphys 的话先卸载，两者用的是同一个文件名。
 2. 原件改名为 `lua5164_wse2.dll`，把编译出的 `lua5164.dll` 放进去。
-3. 把 `main.lua` 放到 `Modules\<模组>\lua\`。WSE2 启动时会执行每个模组的这个文件，它就是你的 Lua 代码的起点。
+3. 把 `main.lua` 放到 `Modules\<模组>\lua\`。WSE2 启动时会执行当前模组的这个文件，它就是你的 Lua 代码的起点。
 4. 启动 `mb_warband_wse2_x64.exe --module <模组>`，同一目录里会出现 `hello.txt`。还原时删掉这个 DLL，把原件改回原名。
 
 跑通后把 `add` 换成你自己的函数。只有几个函数时，全写在这一个 DLL 里就够了。
@@ -200,7 +200,7 @@ int __cdecl l_focus(lua_State* L) {
 ### Lua 这边怎么写
 
 - **入口**：`Modules\<模组>\lua\main.lua`，启动时执行一次。
-- **每帧回调**：`game.addTrigger("mst_任务模板", 0, 0, 0, 函数)`，间隔 0 表示每帧。任务开始与结束用触发器 -20 和 -19。
+- **每帧回调**：`game.addTrigger("mst_任务模板", 0, 0, 0, 函数)`，间隔 0 表示每帧。触发器 -19 在任务开始前执行，-20 在开始后执行，适合做清理和初始化。
 - **引擎操作**：`game.操作名(...)`，编号来自 `lua\msfiles\header_operations.py`；场景物件、音效等常量在 `game.const`，来自同目录的 `ID_*.py`。安装脚本会从模组的 txt 文件生成它们。
 - **先查再用**：WSE2 找不到模块时 `require` 会直接结束进程，`pcall` 拦不住：
 
