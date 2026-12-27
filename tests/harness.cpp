@@ -114,7 +114,7 @@ double deviation(const std::vector<float>& v) {
     return std::sqrt(var / v.size());
 }
 
-// ---- M0 ----
+// ---- 接口 ----
 void abi() {
     std::printf("  build: %s, %u-bit\n", vp_build_info(), vp_pointer_bits());
     EXPECT(vp_api_version() == VP_API_VERSION, "0x%08x", vp_api_version());
@@ -156,7 +156,7 @@ void abi() {
     EXPECT(vp_vehicle_control(h, &bad) == VP_E_INVALID_HANDLE, "stale handle");
 }
 
-// ---- M2 ----
+// ---- 落地 ----
 void settle() {
     start();
     flat();
@@ -225,7 +225,7 @@ void terrain_slope() {
     EXPECT(stats().faults == 0, "%u", stats().faults);
 }
 
-// ---- M3 ----
+// ---- 驾驶 ----
 void drive() {
     start();
     flat();
@@ -275,7 +275,7 @@ void brake() {
            s.pose.pos[1] - from, ideal, v0);
 }
 
-// ---- M4 ----
+// ---- 互撞与翻车 ----
 void crash() {
     start();
     flat();
@@ -708,7 +708,7 @@ void edge() {
     EXPECT(disabled == 0 && farthest < 7, "24 headings in a corner: %d faulted, moved %.2f m at most", disabled, farthest);
 }
 
-// ---- M5 ----
+// ---- 多台、冻结与长时间运行 ----
 void events() {
     start();
     flat();

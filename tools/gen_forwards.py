@@ -46,7 +46,7 @@ def main():
         sys.exit(f"{INTERCEPTED} is not exported")
     lines = ["// 由 tools/gen_forwards.py 生成。来源的 SHA256："]
     lines += [f"//   {digest}" for digest in digests]
-    lines += ["// 包含前须定义 LUA_ORIGINAL（原版 DLL的模块名）与 BRIDGE_OPENLIBS（拦截函数的链接名）。", "#pragma once"]
+    lines += ["// 包含前须定义 LUA_ORIGINAL（原版 DLL 的模块名）与 BRIDGE_OPENLIBS（拦截函数的链接名）。", "#pragma once"]
     for name in sorted(names):
         target = "BRIDGE_OPENLIBS" if name == INTERCEPTED else f'LUA_ORIGINAL ".{name}"'
         lines.append(f'#pragma comment(linker, "/export:{name}=" {target})')

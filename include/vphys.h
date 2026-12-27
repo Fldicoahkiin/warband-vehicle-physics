@@ -4,7 +4,7 @@
  * 坐标与单位（DLL、Lua、WSE2 position 三者一致，换算比 1:1）
  *   长度 米；质量 千克；时间 秒；速度 m/s；角速度 rad/s；冲量 N*s
  *   右手系：+X 右，+Y 前，+Z 上
- *   姿态以三个单位基向量传递：side(+X)、fwd(+Y)、up(+Z)，与 WSE2 position 的 s/f/u 一一对应
+ *   朝向以三个单位基向量传递：side(+X)、fwd(+Y)、up(+Z)，与 WSE2 position 的 s/f/u 一一对应
  *   欧拉角只作诊断输出，单位 度，顺序与 WSE2 game.rotation:rotate 一致（Z-X-Y）
  *
  * ABI 规则
@@ -169,7 +169,7 @@ typedef struct vp_pose {
     float up[3];
 } vp_pose;
 
-/* 读取游戏里的位置的原因。游戏到 DLL 的姿态写入只允许发生在这些事件点。 */
+/* 读取游戏里的位置的原因。游戏到 DLL 的位置和朝向写入只允许发生在这些事件点。 */
 typedef enum vp_seed_reason {
     VP_SEED_REGISTER = 1,
     VP_SEED_TELEPORT = 2,

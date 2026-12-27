@@ -673,7 +673,7 @@ void World::drive(Vehicle& v) {
         along = vf > 0 ? d.brake_decel * throttle
                        : d.engine_accel * throttle * btMax(btScalar(0), 1 + vf / d.max_reverse_speed);
     } else {
-        // 松开油门：以滚动阻力减速；重力使车加速时由挽马顶住，因此坡上不会溜车。
+        // 松开油门：以滚动阻力减速，并抵消坡道方向的重力，坡上不会溜车。
         const btScalar slope = gravity.dot(fwd);
         along = toward_zero(vf, dt, d.rolling_decel);
         if (vf * slope > 0 || btFabs(vf) < btScalar(0.3)) along -= slope;

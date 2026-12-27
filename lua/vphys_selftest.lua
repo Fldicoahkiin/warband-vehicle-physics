@@ -130,35 +130,35 @@ return function(M, world, cfg)
         { 4.0, function() rest = { a.pos.o.x, a.pos.o.y, a.pos.o.z } end },
         { 6.0, function()
             local moved = math.abs(a.pos.o.x - rest[1]) + math.abs(a.pos.o.y - rest[2]) + math.abs(a.pos.o.z - rest[3])
-            expect(moved < 0.002, "M2 rest", "moved %.5f m in 2 s", moved)
-            expect(math.abs(height(a) - 0.66) < 0.4, "M2 height", "%.3f m above sampled ground", height(a))
-            expect(band(a.flags, M.FLAG.sleeping) ~= 0, "M2 sleep", "flags %d", a.flags)
+            expect(moved < 0.002, "rest", "moved %.5f m in 2 s", moved)
+            expect(math.abs(height(a) - 0.66) < 0.4, "height", "%.3f m above sampled ground", height(a))
+            expect(band(a.flags, M.FLAG.sleeping) ~= 0, "sleep", "flags %d", a.flags)
             M.control(a.prop, 1, 0, 0)
         end },
         { 8.0, function()
-            expect(a.speed > 3, "M3 forward", "%.2f m/s after 2 s", a.speed)
+            expect(a.speed > 3, "forward", "%.2f m/s after 2 s", a.speed)
             M.control(a.prop, 0, 0, 1)
         end },
         { 10.0, function()
-            expect(math.abs(a.speed) < 0.1, "M3 brake", "%.3f m/s", a.speed)
+            expect(math.abs(a.speed) < 0.1, "brake", "%.3f m/s", a.speed)
             M.control(a.prop, -1, 0, 0)
         end },
         { 12.0, function()
-            expect(a.speed < -1, "M3 reverse", "%.2f m/s", a.speed)
+            expect(a.speed < -1, "reverse", "%.2f m/s", a.speed)
             M.control(a.prop, 0.6, 1, 0)
         end },
         { 15.0, function()
-            expect(a.speed > 1, "M3 turn", "%.2f m/s, tilt %.1f deg", a.speed, a.tilt)
+            expect(a.speed > 1, "turn", "%.2f m/s, tilt %.1f deg", a.speed, a.tilt)
             M.control(a.prop, 0, 0, 0)
             place(b, 0, 2, 0.1, 90, 0)
             place(a, 0, -14, 0.1, 0, 0)
         end },
         { 17.0, function() place(a, 0, -8, 0.1, 0, 13) end },
         { 21.0, function()
-            expect(collisions > 0, "M4 collision event", "%d events, first impulse %.0f N*s", collisions, first_impulse)
-            expect(overturned > 0 and spin_seen > 65, "M4 overturned", "%d events, largest tilt %.1f deg", overturned, spin_seen)
-            expect(worst_readback < 0.001, "M4 write-back", "engine and DLL poses differ by at most %.6f", worst_readback)
-            expect(spin_seen > 60, "M4 large rotation shown", "largest tilt written to the prop %.1f deg", spin_seen)
+            expect(collisions > 0, "collision event", "%d events, first impulse %.0f N*s", collisions, first_impulse)
+            expect(overturned > 0 and spin_seen > 65, "overturned", "%d events, largest tilt %.1f deg", overturned, spin_seen)
+            expect(worst_readback < 0.001, "write-back", "engine and DLL poses differ by at most %.6f", worst_readback)
+            expect(spin_seen > 60, "large rotation shown", "largest tilt written to the prop %.1f deg", spin_seen)
             -- 翻滚有时会转满一圈重新站稳；放倒它，供后面两项使用。
             if band(b.flags, M.FLAG.overturned) == 0 then place(b, 0, 2, 0.5, 90, 0, 100) end
         end },
@@ -170,7 +170,7 @@ return function(M, world, cfg)
         end },
         { 26.0, function()
             local moved = travelled(b, idle_from)
-            expect(band(b.flags, M.FLAG.overturned) ~= 0 and moved < idle + 0.05, "M4 drive locked", "moved %.4f m in 2 s under full throttle, %.4f m without", moved, idle)
+            expect(band(b.flags, M.FLAG.overturned) ~= 0 and moved < idle + 0.05, "drive locked", "moved %.4f m in 2 s under full throttle, %.4f m without", moved, idle)
             M.control(b.prop, 0, 0, 0)
             M.reset(b.prop)
         end },

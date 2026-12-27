@@ -508,13 +508,13 @@ local function write_back(vehicle)
     game.prop_instance_set_position(vehicle.prop, pos)
 end
 
--- 镜头落后于车头方向，按指数趋近，急转和颠簸时画面不跟着抖。
 -- 先取该类型自己的设置，没有时取通用值。
 local function drive_setting(vehicle, key)
     local own = cfg.drive.vehicles and cfg.drive.vehicles[vehicle.type]
     return own and own[key] or cfg.drive[key]
 end
 
+-- 镜头落后于车头方向，按指数趋近，急转和颠簸时画面不跟着抖。
 local function follow(vehicle, dt)
     local distance, o, f = drive_setting(vehicle, "distance"), vehicle.pos.o, vehicle.pos.rot.f
     local camera = world.camera

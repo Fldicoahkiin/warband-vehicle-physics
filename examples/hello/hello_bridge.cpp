@@ -1,10 +1,10 @@
 // 最小的 WSE2 扩展：一个代理 DLL，给 Lua 增加模块 hello，里面只有一个函数 add(a, b)。
 //
-// 编译成 lua5164.dll（64 位）或 lua51.dll（32 位），放进游戏目录，原版 DLL改名为
+// 编译成 lua5164.dll（64 位）或 lua51.dll（32 位），放进游戏目录，原版 DLL 改名为
 // lua5164_wse2.dll 或 lua51_wse2.dll。完整的写法见 bridge/lua_bridge.cpp。
 #include <windows.h>
 
-// 转发表用到的两个名字：原版 DLL的模块名，和替换 luaL_openlibs 的函数的链接名。
+// 转发表用到的两个名字：原版 DLL 的模块名，和替换 luaL_openlibs 的函数的链接名。
 #if defined(_M_X64)
 #define LUA_ORIGINAL "lua5164_wse2"
 #define BRIDGE_OPENLIBS "bridge_openlibs"
@@ -18,7 +18,7 @@ struct lua_State;
 using lua_CFunction = int(__cdecl*)(lua_State*);
 constexpr int kGlobalsIndex = -10002;  // Lua 5.1 的 LUA_GLOBALSINDEX
 
-// 只取用得到的 Lua C API，从原版 DLL里拿。
+// 只取用得到的 Lua C API，从原版 DLL 里拿。
 struct {
     void(__cdecl* luaL_openlibs)(lua_State*);
     void(__cdecl* lua_getfield)(lua_State*, int, const char*);

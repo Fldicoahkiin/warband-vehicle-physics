@@ -1,5 +1,5 @@
--- 备选调用方式：通过 LuaJIT ffi 直接调用 DLL，接口与 lua51 代理 DLL 登记的模块完全相同。
--- 只在 ffi 可用的 Lua 环境中使用；WSE2 1.1.1.8 的沙箱没有 ffi，用代理 DLL。
+-- 通过 LuaJIT ffi 直接调用 DLL，接口与代理 DLL 登记的模块相同。
+-- 供不开游戏的测试使用；WSE2 禁用了 ffi，游戏里走代理 DLL。
 -- 库路径取自全局 VPHYS_LIBRARY 与 VPHYS_INI，缺省为当前目录。
 
 local ffi = require("ffi")
