@@ -7,17 +7,17 @@ from draw import *
 
 STEPS = [
     ("游戏照常启动", "WSE2 会从游戏目录加载自己的 Lua 运行库 lua5164.dll。"),
-    ("同名的代理 DLL 顶替它", "原件改名保留，函数调用照样转给原件。这种做法叫代理 DLL（DLL proxying）。"),
+    ("同名的代理 DLL 顶替它", "原版 DLL 改名保留，函数调用照样转给它。这种做法叫代理 DLL（DLL proxying）。"),
     ("多登记一个 Lua 模块", "WSE2 的 Lua 沙箱不允许加载 DLL，代理 DLL 替它加载物理引擎，并登记为模块 vphys。"),
     ("每帧来回一次", "Lua 下发油门和转向，引擎按 1/120 s 求解，Lua 再把位置和朝向写回场景里的车。"),
 ]
 INTRO_SECONDS, HOWTO_SECONDS, OUTRO_SECONDS = 19.0, 16.0, 7.0
 FACTS = [
-    ("运行环境", "WSE2 1.1.5.9、1.1.5.8（64 位、32 位）与 1.1.1.8（32 位），自检 14 / 14"),
+    ("运行环境", "WSE2 1.1.4.6、1.1.5.0、1.1.5.7～1.1.5.9（64 位、32 位）与 1.1.1.8（32 位）"),
     ("性能", "16 台车全部活动时每帧 207 µs（64 位），静止后自动休眠"),
     ("长时间运行", "64 位、32 位各 30 分钟，状态回退 0，丢失事件 0"),
     ("自制载具", "Blender 建模，一次导出，附七台示例与完整指南"),
-    ("代码", "C++17、Bullet 3.25、LuaJIT，MIT 许可，含全部测试脚本"),
+    ("代码", "C++17、Bullet 3.25、LuaJIT，MIT 许可"),
 ]
 
 
@@ -45,7 +45,7 @@ def link(cv, x0, y0, x1, y1, label, alpha, label_x, label_y, align="l"):
 def intro(cv, t):
     cv.clear(color((13, 18, 26)))
     text(cv, "物理引擎怎么装进战团", 110, 142, 56, WHITE, 600, ease(t, 0))
-    text(cv, "代理 DLL，不是进程注入；不修改 exe，不读写游戏内存", 112, 196, 28, ORANGE, 500, ease(t, 0.4))
+    text(cv, "用同名的代理 DLL 加载，不是进程注入，exe 保持原样", 112, 196, 28, ORANGE, 500, ease(t, 0.4))
     starts = [1.4, 4.4, 8.4, 12.4]
     for i, ((title, body), start) in enumerate(zip(STEPS, starts)):
         a, y = ease(t, start), 300 + 176 * i
@@ -60,7 +60,7 @@ def intro(cv, t):
     node(cv, left, 270, wide, 96, "mb_warband_wse2_x64.exe", "WSE2，原样不动", GREY, a1)
     node(cv, left, 470, wide, 96, "lua5164.dll", "代理 DLL，同名替换" if a2 > 0.05 else "WSE2 自带", ORANGE if a2 > 0.05 else GREY, a1)
     link(cv, left + 210, 370, left + 210, 455, "启动时加载", a1, left + 228, 422)
-    node(cv, 1460, 470, 350, 96, "lua5164_wse2.dll", "WSE2 原件，只改了名", GREY, a2, True)
+    node(cv, 1460, 470, 350, 96, "lua5164_wse2.dll", "原版 DLL，只改了名", GREY, a2, True)
     link(cv, left + wide + 6, 518, 1444, 518, "转发", a2, 1396, 500, "c")
     node(cv, left, 670, wide, 96, "vphys_x64.dll", "本工程：Bullet 3.25 刚体世界", CYAN, a3)
     link(cv, left + 210, 570, left + 210, 655, "加载，登记模块 vphys", a3, left + 228, 622)

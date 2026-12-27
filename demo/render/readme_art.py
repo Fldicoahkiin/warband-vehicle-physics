@@ -2,7 +2,7 @@
 
   python3 demo/render/readme_art.py <素材目录> docs/assets
 
-hero：两台马车相撞、翻滚。每一帧的位置和朝向取自录像同时写下的物理状态，不是手画的动画。
+hero：两台马车相撞、翻滚。每一帧的位置和朝向取自录像同时写下的物理状态。
 flow：WSE2 加载物理引擎的过程。
 每张图有中英文、深浅色、宽窄屏共 8 个版本，README 用 <picture> 选择。
 """
@@ -20,7 +20,7 @@ THEMES = {
 SANS = "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif"
 MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
 TEXT = {
-    "zh": dict(tagline="战团 WSE2 载具物理", note="轨迹取自游戏内录制的真实数据", tilt="倾角", state=("活动", "倾覆"),
+    "zh": dict(tagline="战团 WSE2 载具物理", note="轨迹来自游戏内录制", tilt="倾角", state=("活动", "倾覆"),
                alt="", impact="撞击 {:.1f} m/s　冲量 {:.0f} N·s",
                nodes=[("mb_warband_wse2_x64.exe", "WSE2，原样不动"), ("lua5164.dll", "代理 DLL，同名替换"), ("lua5164_wse2.dll", "原版 DLL，只改了名"),
                       ("vphys_x64.dll", "物理引擎，Bullet 3.25"), ("vphys_game.lua", "Lua 游戏脚本"), ("scene prop", "场景里的车，只负责显示")],
