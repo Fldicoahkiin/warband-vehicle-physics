@@ -102,16 +102,27 @@ function Get-Built([string] $arch, [string] $file) {
     $found
 }
 
-# 由模块的 txt 生成名称到编号的常量表。WSE2 只接受 name=number 形式的行。
+function Test-Listed([string] $name) { (Test-Path -LiteralPath $manifest) -and [IO.File]::ReadAllLines($manifest) -ccontains $name }
+
+# 由模组的 txt 生成名称到编号的常量表，每次安装都重新生成。WSE2 只接受 name=number 形式的行。
+# 模组自己带的表不改动，与 txt 不一致时给出警告。
 function Write-Ids([string] $source, [string] $pattern, [string] $name, [string] $prefix = '') {
     $target = $optional[$name]
-    if (Test-Path -LiteralPath $target) { return }
     $index = 0
-    $lines = foreach ($line in [IO.File]::ReadLines($source)) {
+    $lines = @(foreach ($line in [IO.File]::ReadLines($source)) {
         if ($line -match $pattern) { "$prefix$($Matches[1])=$index"; $index++ }
+    })
+    if (Test-Path -LiteralPath $target) {
+        $old = [Collections.Generic.HashSet[string]]::new([string[]]([IO.File]::ReadAllLines($target) -replace '\s'))
+        $changed = @($lines | Where-Object { -not $old.Contains($_) })
+        if (-not (Test-Listed $name)) {
+            if ($changed) { Write-Warning "$target 是模组自己的，与 $(Split-Path $source -Leaf) 有 $($changed.Count) 项对不上，例如 $($changed[-1])。重新编译模组后把新的 $name 复制过来。" }
+            return
+        }
+        if (-not $changed -and $old.Count -eq $lines.Count) { return }
     }
+    else { [IO.File]::AppendAllText($manifest, "$name`r`n") }
     [IO.File]::WriteAllLines($target, [string[]]$lines)
-    [IO.File]::AppendAllText($manifest, "$name`r`n")
     Write-Host "生成 $target（$index 项）"
 }
 
@@ -140,13 +151,21 @@ if (Get-Process mb_warband_wse2, mb_warband_wse2_x64 -ErrorAction SilentlyContin
 }
 
 if ($Uninstall) {
+    # DLL 和 vphys.ini 由所有模组共用，还有别的模组装着时留下，vphys.ini 改由其中一个模组的清单负责。
+    $others = @(Get-ChildItem -LiteralPath "$GameDir\Modules" -Directory | Where-Object { $_.Name -ne $Module -and (Test-Path -LiteralPath "$($_.FullName)\lua\vphys_installed.txt") })
+    if ($others) {
+        if (Test-Listed 'vphys.ini') { [IO.File]::AppendAllText("$($others[0].FullName)\lua\vphys_installed.txt", "vphys.ini`r`n") }
+        $optional.Remove('vphys.ini')
+    }
     foreach ($t in $targets) {
+        if ($others) { break }
         if (-not (Test-Path -LiteralPath $t.Original)) { continue }
         # WSE2 更新后同名位置已是新的原件，这时只需删掉旧原件。
         if ((Test-Path -LiteralPath $t.Bridge) -and -not (Test-Bridge $t.Bridge)) { Remove-Item -LiteralPath $t.Original }
         else { Move-Item -LiteralPath $t.Original $t.Bridge -Force }
     }
-    $files = @("$GameDir\vphys_x86.dll", "$GameDir\vphys_x64.dll", "$luaDir\vphys.log") + ($scripts | ForEach-Object { "$luaDir\$_" })
+    $files = @("$luaDir\vphys.log") + ($scripts | ForEach-Object { "$luaDir\$_" })
+    if (-not $others) { $files += "$GameDir\vphys_x86.dll", "$GameDir\vphys_x64.dll" }
     if (Test-Path -LiteralPath $manifest) {
         $listed = [IO.File]::ReadAllLines($manifest)
         $files += @($optional.Keys | Where-Object { $listed -ccontains $_ } | ForEach-Object { $optional[$_] }) + $manifest
@@ -161,7 +180,8 @@ if ($Uninstall) {
     foreach ($dir in "$luaDir\msfiles", $luaDir) {
         if ((Test-Path $dir) -and -not (Get-ChildItem $dir)) { Remove-Item $dir }
     }
-    Write-Host '已还原 WSE2 的 Lua DLL 并移除 vphys。'
+    if ($others) { Write-Host "已从模组 $Module 移除 vphys。$($others.Name -join '、') 还在使用，所以保留游戏目录里的 DLL 和 vphys.ini。" }
+    else { Write-Host '已还原 WSE2 的 Lua DLL 并移除 vphys。' }
     return
 }
 
@@ -202,9 +222,9 @@ New-Item -ItemType Directory -Force "$luaDir\msfiles" | Out-Null
 Add-New "$root\config\vphys.ini" 'vphys.ini'
 foreach ($file in $scripts) { Copy-Item "$root\lua\$file" $luaDir -Force }
 Add-New "$root\lua\vphys_config.lua" 'vphys_config.lua'
-# 操作号表由本脚本写入时随版本更新；模组自己的不动。
+# 操作码表由本脚本写入时随版本更新；模组自己的不动。
 $operations = $optional['header_operations.py']
-if ((Test-Path -LiteralPath $manifest) -and [IO.File]::ReadAllLines($manifest) -ccontains 'header_operations.py') {
+if (Test-Listed 'header_operations.py') {
     Copy-Item "$root\lua\msfiles\header_operations.py" $operations -Force
 }
 else { Add-New "$root\lua\msfiles\header_operations.py" 'header_operations.py' }
