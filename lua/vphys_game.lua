@@ -341,18 +341,37 @@ function M.stop()
     stop()
 end
 
-local function spawn_demo(player_pos, names, count)
-    local side, fwd = player_pos.rot.s, player_pos.rot.f
+-- 在玩家前方生成供试车用的载具：每排 4 台，7 m 起，排距 7 m。
+-- 离建筑、已有的载具和地图边缘不到 3 m 的位置跳过；70 m 内空位不够时，其余的仍放在最前面几个位置。
+local function spawn_demo(player_pos, scene, places, names, count)
+    local o, side, fwd = player_pos.o, player_pos.rot.s, player_pos.rot.f
+    local columns, margin = math.min(count, 4), 3 / scene.spacing
+    local function spot(slot)
+        local ahead, offset = 7 + floor(slot / columns) * 7, (slot % columns - (columns - 1) / 2) * 4
+        return o.x + fwd.x * ahead + side.x * offset, o.y + fwd.y * ahead + side.y * offset
+    end
+    local function free(x, y)
+        local gx, gy = (x - scene.x) / scene.spacing, (y - scene.y) / scene.spacing
+        if gx < margin or gy < margin or gx > scene.nx - 1 - margin or gy > scene.ny - 1 - margin then return false end
+        for _, box in ipairs(scene.boxes) do
+            if gx > box.x1 - margin and gx < box.x2 + margin and gy > box.y1 - margin and gy < box.y2 + margin then return false end
+        end
+        for _, p in ipairs(places) do
+            if math.abs(p.x - x) < 3 and math.abs(p.y - y) < 3 then return false end
+        end
+        return true
+    end
+    local slots = {}
+    for slot = 0, columns * 10 - 1 do
+        if #slots < count and free(spot(slot)) then slots[#slots + 1] = slot end
+    end
+    for slot = 0, count - #slots - 1 do slots[#slots + 1] = slot end
+
     local spawned = {}
-    for i = 1, count do
-        local pos = game.pos.new()
-        -- 每排 4 台，玩家前方 7 m 起，排距 7 m。
-        local row = floor((i - 1) / 4)
-        local ahead, offset = 7 + row * 7, ((i - 1) % 4 - (math.min(count, 4) - 1) / 2) * 4
-        pos.o.x = player_pos.o.x + fwd.x * ahead + side.x * offset
-        pos.o.y = player_pos.o.y + fwd.y * ahead + side.y * offset
-        pos.o.z = player_pos.o.z
-        local name = names[(i - 1) % #names + 1]
+    for i, slot in ipairs(slots) do
+        local pos, name = game.pos.new(), names[(i - 1) % #names + 1]
+        pos.o.x, pos.o.y = spot(slot)
+        pos.o.z = o.z
         if game.const[name] then
             game.set_spawn_position(pos)
             game.spawn_scene_prop(game.const[name])
@@ -413,7 +432,7 @@ local function start()
     }
     if cfg.demo.count > 0 then
         game.agent_get_position(REG_A, player)
-        for _, item in ipairs(spawn_demo(game.preg[REG_A], cfg.demo.props or { cfg.demo.prop }, cfg.demo.count)) do
+        for _, item in ipairs(spawn_demo(game.preg[REG_A], scene, places, cfg.demo.props or { cfg.demo.prop }, cfg.demo.count)) do
             found[#found + 1] = item
         end
     end

@@ -175,6 +175,17 @@ expect(engine.multiplier == 100, "restores the module's fixed point multiplier",
 local stats = game_script.native.stats()
 expect(stats.statics == 1, "merges the wall into one static box", stats.statics)
 
+engine.player_at = vec(56, 20, 1)
+begin_mission()
+local blocked
+for _, vehicle in ipairs(game_script.vehicles()) do
+    local o = engine.props[vehicle.prop].o
+    if vehicle.prop ~= engine.placed and o.x > 57 and o.x < 67 then blocked = o.x end
+end
+expect(#game_script.vehicles() == 3 and not blocked, "demo carts keep clear of the wall", blocked)
+engine.player_at = nil
+begin_mission()
+
 print("[settle]")
 frames(4)
 local cart = game_script.vehicles()[1]
