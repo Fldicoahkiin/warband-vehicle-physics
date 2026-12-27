@@ -114,6 +114,13 @@ return function(M, world, cfg)
     local function travelled(vehicle, from)
         return math.sqrt((vehicle.pos.o.x - from[1]) ^ 2 + (vehicle.pos.o.y - from[2]) ^ 2)
     end
+    -- 载具下方 3 m 见方的地面有多陡，单位度
+    local function slope(vehicle)
+        local x, y = vehicle.pos.o.x, vehicle.pos.o.y
+        local dx = (world.ground(x + 1.5, y) - world.ground(x - 1.5, y)) / 3
+        local dy = (world.ground(x, y + 1.5) - world.ground(x, y - 1.5)) / 3
+        return math.deg(math.atan(math.sqrt(dx * dx + dy * dy)))
+    end
     local steps = {
         { 0.0, function()
             camera(16, -16, 9)
@@ -168,7 +175,10 @@ return function(M, world, cfg)
             M.reset(b.prop)
         end },
         { 29.0, function()
-            expect(b.tilt < 15 and band(b.flags, M.FLAG.overturned) == 0 and recovered > 0, "reset", "tilt %.1f deg, %d recovered events", b.tilt, recovered)
+            -- 扶正后的车贴着地面，倾角等于坡度才算正
+            local steep = slope(b)
+            expect(math.abs(b.tilt - steep) < 10 and band(b.flags, M.FLAG.overturned) == 0 and recovered > 0, "reset",
+                "tilt %.1f deg on a %.1f deg slope, %d recovered events", b.tilt, steep, recovered)
             local s = M.native.stats()
             expect(s.faults == 0 and s.events_dropped == 0, "health", "faults %d, dropped %d, step avg %.1f us", s.faults,
                 s.events_dropped, s.step_us_avg)

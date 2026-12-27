@@ -77,9 +77,16 @@ end
 ---------------------------------------------------------------- 上车、驾驶、下车
 
 if not mounted then
+    -- 沿 12 m 内起伏最小的方向开，免得上坡时车速不够
+    local yaw, rise = 0, math.huge
+    for try = 0, 345, 15 do
+        local f, worst = { x = -math.sin(math.rad(try)), y = math.cos(math.rad(try)) }, 0
+        for d = 2, 12, 2 do worst = math.max(worst, math.abs(world.ground(X + f.x * d, Y + f.y * d) - world.ground(X, Y))) end
+        if worst < rise then yaw, rise = try, worst end
+    end
     step(1.5, function()
-        M.teleport(wagon.prop, E2E.pose(X, Y - 12, 0.7, 0))
-        E2E.place(player, X + 2.5, Y - 12, 0)
+        M.teleport(wagon.prop, E2E.pose(X, Y, 0.7, yaw))
+        E2E.place(player, X + 2.5 * math.cos(math.rad(yaw)), Y + 2.5 * math.sin(math.rad(yaw)), yaw)
     end)
     step(0.3, function() held[KEY.toggle] = true end, nil, function() held[KEY.toggle] = false end)
     step(1.5, nil, nil, function()
@@ -93,7 +100,7 @@ if not mounted then
     end)
     step(3, function() held[KEY.forward] = true end, nil, function()
         held[KEY.forward] = false
-        check(wagon.speed > 3, "driving: %.1f m/s", wagon.speed)
+        check(wagon.speed > 3, "driving: %.1f m/s, the ground varies by %.1f m", wagon.speed, rise)
         check(game.agent_get_animation(0, player, 0) == game.const.anim_vphys_sit, "still seated while driving")
     end)
     step(2)
