@@ -33,11 +33,11 @@
 #endif
 
 /* 主版本不同即不兼容；次版本只追加函数。 */
-#define VP_API_VERSION_MAJOR 1u
-#define VP_API_VERSION_MINOR 1u
+#define VP_API_VERSION_MAJOR 2u
+#define VP_API_VERSION_MINOR 0u
 #define VP_API_VERSION ((VP_API_VERSION_MAJOR << 16) | VP_API_VERSION_MINOR)
 
-#define VP_MAX_SHAPES 8
+#define VP_MAX_SHAPES 16
 
 #ifdef __cplusplus
 extern "C" {
@@ -51,10 +51,10 @@ typedef enum vp_result {
     VP_E_ALREADY_INITIALIZED = -2,
     VP_E_API_VERSION = -3,        /* 调用方与 DLL 的主版本不同 */
     VP_E_NOT_SINGLEPLAYER = -4,   /* 任务是多人模式，或调用方没有确认为单机 */
-    VP_E_NO_PLAYER = -5,          /* 玩家实体不存在 */
+    VP_E_NO_PLAYER = -5,          /* 没有玩家 agent */
     VP_E_INVALID_ARG = -6,        /* 空指针、NaN/Inf、越界取值 */
     VP_E_INVALID_HANDLE = -7,     /* 句柄从未分配或已释放 */
-    VP_E_CAPACITY = -8,           /* 载具数或固定物体数达到上限 */
+    VP_E_CAPACITY = -8,           /* 载具数或静态物体数达到上限 */
     VP_E_STRUCT_SIZE = -9,
     VP_E_WRONG_THREAD = -10,
     VP_E_FILE = -11,              /* ini 不存在或不可读 */
@@ -91,8 +91,8 @@ typedef struct vp_config {
     float    split_threshold;     /* m   -0.02   穿透深于此值时用 split impulse */
     float    max_linear_speed;    /* m/s  40 */
     float    max_angular_speed;   /* rad/s 12 */
-    float    jump_margin;         /* m    0.25   位置异常保护：允许位移 = 限速 * dt + 本值 */
-    int32_t  fault_limit;         /*      3      连续异常保护达到此数后停用该载具 */
+    float    jump_margin;         /* m    0.25   单步最大位移：超过就回退 = 限速 * dt + 本值 */
+    int32_t  fault_limit;         /*      3      连续回退达到此数后停用该载具 */
     float    sleep_linear;        /* m/s  0.15 */
     float    sleep_angular;       /* rad/s 0.15 */
     float    sleep_time;          /* s    1.0 */
@@ -119,6 +119,7 @@ typedef struct vp_shape {
     int32_t type;      /* vp_shape_type */
     float   center[3]; /* m，相对 prop 原点 */
     float   size[3];   /* m，盒：半边长；球：size[0] 为半径 */
+    float   rotation[3]; /* deg，盒绕自身中心依次绕 x、y、z 轴旋转；与 Blender 的 XYZ 欧拉角相同 */
 } vp_shape;
 
 /* ---- 载具描述，对应 vphys.ini 的 [vehicle.<名称>] 节 ---- */
@@ -144,8 +145,8 @@ typedef struct vp_vehicle_desc {
     float    rolling_decel;      /* m/s2 0.6  松开油门时的滚动阻力 */
     float    lateral_grip;       /* m/s2 7.0  侧向抓地加速度上限 */
     float    grip_height;        /*      0.35 侧向力作用点：0 质心，1 地面 */
-    float    trip_speed;         /* m/s  2.0  侧滑快于此值时车轮卡住地面，产生绊翻力矩 */
-    float    trip_grip;          /* m/s2 60   卡住地面时的侧向减速度上限，作用在接地点 */
+    float    trip_speed;         /* m/s  2.0  侧滑快于此值时车轮卡住地面，产生侧翻力矩 */
+    float    trip_grip;          /* m/s2 60   轮子卡住地面时的侧向减速度上限，作用在接地点 */
     float    turn_radius;        /* m    5.0  满舵转弯半径 */
     float    max_yaw_rate;       /* rad/s 1.2 */
     float    yaw_response;       /* s    0.15 转向角速度的跟踪时间常数 */
@@ -180,7 +181,7 @@ typedef enum vp_seed_reason {
 typedef struct vp_seed {
     uint32_t struct_size;
     int32_t  reason;        /* vp_seed_reason */
-    vp_pose  pose;          /* prop 原点处的位置和朝向；低于地形或陷在固定碰撞盒里时整体抬到其上 */
+    vp_pose  pose;          /* prop 原点处的位置和朝向；低于地形或陷在静态碰撞盒里时整体抬到其上 */
     float    linvel[3];     /* 质心线速度 */
     float    angvel[3];
 } vp_seed;
@@ -198,7 +199,7 @@ typedef enum vp_vehicle_flags {
     VP_VF_GROUNDED   = 1 << 2,
     VP_VF_SLEEPING   = 1 << 3,
     VP_VF_FROZEN     = 1 << 4,  /* 远处冻结，不在物理世界中 */
-    VP_VF_DISABLED   = 1 << 5,  /* 异常保护停用，须 vp_vehicle_seed 恢复 */
+    VP_VF_DISABLED   = 1 << 5,  /* 连续回退后停用，须 vp_vehicle_seed 恢复 */
     VP_VF_POSE_DIRTY = 1 << 6   /* 位置和朝向自上次读取后有变化，需要写回 prop */
 } vp_vehicle_flags;
 
@@ -206,8 +207,8 @@ typedef struct vp_vehicle_state {
     uint32_t struct_size;
     uint32_t flags;
     vp_pose  pose;          /* 插值后的 prop 原点位置和朝向，直接写回 */
-    float    quat[4];       /* x y z w，相邻两帧恒在同一半球 */
-    float    euler_deg[3];  /* x 俯仰, y 横滚, z 偏航，逐帧解绕，可超出 +-180 */
+    float    quat[4];       /* x y z w，相邻两帧的符号保持一致 */
+    float    euler_deg[3];  /* x 俯仰, y 横滚, z 偏航，逐帧连续，可超出 +-180 */
     float    linvel[3];
     float    angvel[3];
     float    forward_speed; /* m/s，沿车头方向 */
@@ -215,12 +216,12 @@ typedef struct vp_vehicle_state {
 } vp_vehicle_state;
 
 typedef enum vp_event_type {
-    VP_EV_COLLISION = 1,    /* a 与 b；b 的含义由 layer_b 决定：载具为句柄，人马为 vp_agent.id，地形与固定物体为 0 */
+    VP_EV_COLLISION = 1,    /* a 与 b；b 的含义由 layer_b 决定：载具为句柄，人马为 vp_agent.id，地形与静态物体为 0 */
     VP_EV_OVERTURNED = 2,
     VP_EV_RECOVERED = 3,    /* 自行翻正，或在倾覆状态下被 vp_vehicle_seed 重新放置；与 OVERTURNED 成对出现 */
     VP_EV_FROZEN = 4,
     VP_EV_THAWED = 5,
-    VP_EV_FAULT = 6         /* 数值异常保护；value 为连续次数 */
+    VP_EV_FAULT = 6         /* 状态回退：状态无效，已放回上一个有效状态；value 为连续次数 */
 } vp_event_type;
 
 typedef struct vp_event {
@@ -256,7 +257,7 @@ typedef struct vp_terrain_desc {
 typedef struct vp_stats {
     uint32_t struct_size;
     uint32_t vehicles;
-    uint32_t bodies;          /* 物理世界内的刚体数，含固定物体与地形 */
+    uint32_t bodies;          /* 物理世界内的刚体数，含静态物体与地形 */
     uint32_t statics;
     uint32_t active;          /* 未休眠且未冻结的载具数 */
     uint32_t manifolds;
@@ -265,8 +266,8 @@ typedef struct vp_stats {
     uint32_t events_dropped;
     uint32_t events_capacity;
     uint32_t tick;            /* 累计物理步数 */
-    uint32_t faults;          /* 累计异常保护次数 */
-    float    dropped_time;    /* s，被钳制丢弃的累计时间 */
+    uint32_t faults;          /* 累计回退次数 */
+    float    dropped_time;    /* s，超出上限而丢弃的累计时间 */
     float    step_us_last;    /* 最近一次 vp_step 的 CPU 用时 */
     float    step_us_avg;     /* 指数滑动平均 */
     float    step_us_max;
@@ -321,8 +322,8 @@ VP_API int32_t VP_CALL vp_stats_get(vp_stats* out);
 static_assert(sizeof(float) == 4 && sizeof(int32_t) == 4, "vphys ABI needs 32-bit float and int");
 static_assert(sizeof(vp_init_params) == 16, "vp_init_params layout");
 static_assert(sizeof(vp_config) == 96, "vp_config layout");
-static_assert(sizeof(vp_shape) == 28, "vp_shape layout");
-static_assert(sizeof(vp_vehicle_desc) == 36 + 28 * VP_MAX_SHAPES + 104, "vp_vehicle_desc layout");
+static_assert(sizeof(vp_shape) == 40, "vp_shape layout");
+static_assert(sizeof(vp_vehicle_desc) == 36 + 40 * VP_MAX_SHAPES + 104, "vp_vehicle_desc layout");
 static_assert(sizeof(vp_pose) == 48, "vp_pose layout");
 static_assert(sizeof(vp_seed) == 80, "vp_seed layout");
 static_assert(sizeof(vp_control) == 16, "vp_control layout");

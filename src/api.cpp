@@ -68,9 +68,9 @@ VP_API const char* VP_CALL vp_build_info(void) {
 #if defined(_MSC_VER)
 #define VP_STR2(x) #x
 #define VP_STR(x) VP_STR2(x)
-    return "vphys 1.0 bullet 3.25 msvc " VP_STR(_MSC_VER);
+    return "vphys 2.0 bullet 3.25 msvc " VP_STR(_MSC_VER);
 #else
-    return "vphys 1.0 bullet 3.25 " __VERSION__;
+    return "vphys 2.0 bullet 3.25 " __VERSION__;
 #endif
 }
 

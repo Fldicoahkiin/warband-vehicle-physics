@@ -7,7 +7,7 @@ local ffi = require("ffi")
 ffi.cdef [[
 typedef struct { uint32_t struct_size, api_version; int32_t mission_mode, player_agent_no; } vp_init_params;
 typedef struct { uint32_t struct_size; uint32_t body[23]; } vp_config;
-typedef struct { uint32_t struct_size; uint32_t head[64]; int32_t heading; uint32_t tail[25]; } vp_vehicle_desc;
+typedef struct { uint32_t struct_size; uint32_t head[168]; int32_t heading; uint32_t tail[25]; } vp_vehicle_desc;
 typedef struct { float v[12]; } vp_pose;
 typedef struct { uint32_t struct_size; int32_t reason; vp_pose pose; float linvel[3], angvel[3]; } vp_seed;
 typedef struct { uint32_t struct_size; float throttle, steer, brake; } vp_control;
@@ -30,7 +30,7 @@ int32_t vp_vehicle_state_get(uint32_t, vp_vehicle_state*); int32_t vp_focus_set(
 int32_t vp_agents_test(uint32_t, const vp_agent*, uint32_t); int32_t vp_events_poll(vp_event*, uint32_t); int32_t vp_stats_get(vp_stats*);
 ]]
 
-local API_VERSION = 0x00010001
+local API_VERSION = 0x20000
 local lib = ffi.load(VPHYS_LIBRARY or ("./vphys_" .. (ffi.abi("64bit") and "x64" or "x86") .. ".dll"))
 local ini = VPHYS_INI or "./vphys.ini"
 

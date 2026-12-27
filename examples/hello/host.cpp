@@ -1,4 +1,4 @@
-// 不开游戏就能检查转发 DLL：像 WSE2 那样加载 Lua DLL，建状态、开标准库、执行一段脚本。
+// 不开游戏就能检查代理 DLL：像 WSE2 那样加载 Lua DLL，建状态、开标准库、执行一段脚本。
 // host.exe <Lua DLL> <脚本文本>，脚本返回 true 时退出码为 0。
 #include <windows.h>
 

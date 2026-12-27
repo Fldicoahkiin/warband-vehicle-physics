@@ -131,15 +131,16 @@ bool set_field(const Field (&fields)[N], void* object, const std::string& key, c
     return false;
 }
 
-// shape = box, cx, cy, cz, hx, hy, hz
+// shape = box, cx, cy, cz, hx, hy, hz [, rx, ry, rz]
 // shape = sphere, cx, cy, cz, r
 bool parse_shape(const std::string& value, vp_shape& shape) {
     const std::vector<std::string> parts = split(value);
     shape = vp_shape{};
-    float v[6] = {};
-    if (parts[0] == "box" && parse_floats(parts, 1, 6, v)) {
+    float v[9] = {};
+    if (parts[0] == "box" && (parse_floats(parts, 1, 6, v) || parse_floats(parts, 1, 9, v))) {
         shape.type = VP_SHAPE_BOX;
         std::memcpy(shape.size, v + 3, sizeof(shape.size));
+        std::memcpy(shape.rotation, v + 6, sizeof(shape.rotation));
     } else if (parts[0] == "sphere" && parse_floats(parts, 1, 4, v)) {
         shape.type = VP_SHAPE_SPHERE;
         shape.size[0] = v[3];
@@ -231,12 +232,12 @@ vp_vehicle_desc default_vehicle_desc() {
     d.mass = 600.0f;
     d.com[2] = 0.75f;
     d.shape_count = 5;
-    d.shapes[0] = {VP_SHAPE_BOX, {0.0f, 0.0f, 1.0f}, {0.75f, 1.4f, 0.4f}};
+    d.shapes[0] = {VP_SHAPE_BOX, {0.0f, 0.0f, 1.0f}, {0.75f, 1.4f, 0.4f}, {}};
     const float x = 0.7f, y = 1.0f, r = 0.45f;
-    d.shapes[1] = {VP_SHAPE_SPHERE, {-x, y, r}, {r, 0.0f, 0.0f}};
-    d.shapes[2] = {VP_SHAPE_SPHERE, {x, y, r}, {r, 0.0f, 0.0f}};
-    d.shapes[3] = {VP_SHAPE_SPHERE, {-x, -y, r}, {r, 0.0f, 0.0f}};
-    d.shapes[4] = {VP_SHAPE_SPHERE, {x, -y, r}, {r, 0.0f, 0.0f}};
+    d.shapes[1] = {VP_SHAPE_SPHERE, {-x, y, r}, {r, 0.0f, 0.0f}, {}};
+    d.shapes[2] = {VP_SHAPE_SPHERE, {x, y, r}, {r, 0.0f, 0.0f}, {}};
+    d.shapes[3] = {VP_SHAPE_SPHERE, {-x, -y, r}, {r, 0.0f, 0.0f}, {}};
+    d.shapes[4] = {VP_SHAPE_SPHERE, {x, -y, r}, {r, 0.0f, 0.0f}, {}};
     d.heading = 1;
     d.friction = 0.05f;
     d.friction_tipped = 0.8f;
@@ -348,6 +349,8 @@ const char* invalid_field(const vp_vehicle_desc& v) {
         const int dims = shape.type == VP_SHAPE_BOX ? 3 : 1;
         for (int i = 0; i < dims; ++i)
             if (!in(shape.size[i], 0.05f, 20.0f)) return "shape.size";
+        for (float r : shape.rotation)
+            if (!in(r, -360.0f, 360.0f)) return "shape.rotation";
     }
     if (v.heading != 1 && v.heading != -1) return "heading";
     CHECK(friction, 0.0f, 5.0f);

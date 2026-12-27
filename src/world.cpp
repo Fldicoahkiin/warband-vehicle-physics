@@ -14,8 +14,8 @@ namespace vphys {
 namespace {
 
 constexpr uint32_t kFreezeInterval = 30;      // 物理步；冻结检查的间隔
-constexpr btScalar kBurialDepth = btScalar(0.5);  // m；质心低于地形超过此值按异常保护处理
-constexpr btScalar kStaticDepth = btScalar(0.25);  // m；放置时与固定碰撞盒的穿透超过此值就抬到盒顶
+constexpr btScalar kBurialDepth = btScalar(0.5);  // m；质心低于地形超过此值视为状态无效
+constexpr btScalar kStaticDepth = btScalar(0.25);  // m；放置时与静态碰撞盒的穿透超过此值就抬到盒顶
 constexpr btScalar kGroundNormalZ = btScalar(0.5);
 constexpr btScalar kImpactSpeed = btScalar(0.8);  // m/s；低于此接近速度的接触不算撞击
 constexpr btScalar kBorderThickness = btScalar(5);  // m；挡墙的半厚度
@@ -30,7 +30,7 @@ vp_handle handle_of(const btCollisionObject* o) { return static_cast<vp_handle>(
 uint32_t response_of(const btCollisionObject* o) { return static_cast<uint32_t>(o->getUserIndex2()); }
 uint32_t layer_of(const btCollisionObject* o) { return static_cast<uint32_t>(o->getUserIndex3()); }
 
-// 同一对物体的键，与 a、b 的先后无关。地形与固定物体按层合并：
+// 同一对物体的键，与 a、b 的先后无关。地形与静态物体按层合并：
 // 层值小于 16，不会与代数至少为 1 的句柄冲突。
 uint64_t pair_key(vp_handle a, vp_handle b, uint32_t layer_b) {
     const uint32_t other = b ? b : layer_b;
@@ -46,8 +46,14 @@ btVector3 limited(const btVector3& v, btScalar limit) {
     return length > limit ? v * (limit / length) : v;
 }
 
-// 各形状按体积分配质量，用平行轴定理合成绕质心的主对角惯量。
-// 忽略惯性积：车体左右对称，前后不对称量远小于主惯量。
+btMatrix3x3 rotation_of(const vp_shape& shape) {
+    const btVector3 r = btVector3(shape.rotation[0], shape.rotation[1], shape.rotation[2]) * SIMD_RADS_PER_DEG;
+    return btMatrix3x3(btQuaternion(btVector3(0, 0, 1), r.z()) * btQuaternion(btVector3(0, 1, 0), r.y()) *
+                       btQuaternion(btVector3(1, 0, 0), r.x()));
+}
+
+// 各形状按体积分配质量，用平行轴定理合成绕质心的惯性张量，取对角线。
+// 忽略惯性积：车体左右对称，前后不对称量远小于对角线上的值。
 btVector3 derive_inertia(const vp_vehicle_desc& desc) {
     btScalar volume[VP_MAX_SHAPES], total = 0;
     for (int i = 0; i < desc.shape_count; ++i) {
@@ -63,10 +69,13 @@ btVector3 derive_inertia(const vp_vehicle_desc& desc) {
         const btVector3 s(shape.size[0], shape.size[1], shape.size[2]);
         const btVector3 d = btVector3(shape.center[0], shape.center[1], shape.center[2]) -
                             btVector3(desc.com[0], desc.com[1], desc.com[2]);
-        const btVector3 own = shape.type == VP_SHAPE_BOX
-                                  ? btVector3(s.y() * s.y() + s.z() * s.z(), s.x() * s.x() + s.z() * s.z(),
-                                              s.x() * s.x() + s.y() * s.y()) * (m / 3)
-                                  : btVector3(1, 1, 1) * (btScalar(0.4) * m * s.x() * s.x());
+        btVector3 own = btVector3(1, 1, 1) * (btScalar(0.4) * m * s.x() * s.x());
+        if (shape.type == VP_SHAPE_BOX) {
+            const btVector3 box = btVector3(s.y() * s.y() + s.z() * s.z(), s.x() * s.x() + s.z() * s.z(),
+                                            s.x() * s.x() + s.y() * s.y()) * (m / 3);
+            const btMatrix3x3 r = rotation_of(shape);
+            for (int k = 0; k < 3; ++k) own[k] = (r[k] * r[k]).dot(box);  // R · diag(box) · Rᵀ 的对角线
+        }
         inertia += own + btVector3(d.y() * d.y() + d.z() * d.z(), d.x() * d.x() + d.z() * d.z(),
                                    d.x() * d.x() + d.y() * d.y()) * m;
     }
@@ -91,7 +100,7 @@ World::World(const vp_config& config)
       terrain_enabled_(config.terrain_collision != 0),
       slots_(static_cast<size_t>(config.max_vehicles)) {
     world_.setGravity(btVector3(0, 0, -config.gravity));
-    world_.setForceUpdateAllAabbs(false);  // 默认每个物理步刷新所有包围盒，城镇的两千多个固定碰撞盒会占去大部分时间
+    world_.setForceUpdateAllAabbs(false);  // 默认每个物理步刷新所有包围盒，城镇的两千多个静态碰撞盒会占去大部分时间
     btContactSolverInfo& info = world_.getSolverInfo();
     info.m_numIterations = config.solver_iterations;
     info.m_erp = config.erp;
@@ -295,9 +304,12 @@ int32_t World::add_vehicle(const vp_vehicle_desc& desc, const vp_seed& seed, vp_
         else child = std::make_unique<btSphereShape>(s.size[0]);
         btTransform local = btTransform::getIdentity();
         local.setOrigin(btVector3(s.center[0], s.center[1], s.center[2]) - com);
+        if (s.type == VP_SHAPE_BOX) local.setBasis(rotation_of(s));
+        btVector3 low, high;
+        child->getAabb(local, low, high);
+        lowest = btMin(lowest, low.z());
         v->compound->addChildShape(local, child.get());
         v->children.push_back(std::move(child));
-        lowest = btMin(lowest, local.getOrigin().z() - (s.type == VP_SHAPE_BOX ? s.size[2] : s.size[0]));
     }
     v->com_height = -lowest;
     v->inertia = desc.inertia[0] > 0 ? btVector3(desc.inertia[0], desc.inertia[1], desc.inertia[2]) : derive_inertia(desc);
@@ -366,7 +378,7 @@ btScalar World::burial(const Vehicle& v, const btTransform& body) const {
     return depth;
 }
 
-// 车身伸出地形边界时，返回水平挪回界内的位移。留在原处会被四周的挡墙挤出，触发异常保护。
+// 车身伸出地形边界时，返回水平挪回界内的位移。留在原处会被四周的挡墙挤出，触发状态回退。
 btVector3 World::shift_inside(const Vehicle& v, const btTransform& body) const {
     btVector3 shift(0, 0, 0);
     if (!terrain_shape_ || !terrain_enabled_) return shift;
@@ -386,7 +398,7 @@ btVector3 World::shift_inside(const Vehicle& v, const btTransform& body) const {
     return shift;
 }
 
-// 放置位置落在建筑里时，返回抬到盒顶所需的高度。留在原处会被求解器以每步数米的速度挤出，触发异常保护。
+// 放置位置落在建筑里时，返回抬到盒顶所需的高度。留在原处会被求解器以每步数米的速度挤出，触发状态回退。
 btScalar World::rise_above_statics(Vehicle& v, btTransform body) {
     struct Deepest : btCollisionWorld::ContactResultCallback {
         btScalar depth = 0;
@@ -672,7 +684,7 @@ void World::drive(Vehicle& v) {
     const btScalar scale = d.mass * load;
     v.body->applyCentralForce(fwd * (along * scale));
     if (btFabs(vs) > d.trip_speed) {
-        // 被撞得横向滑行时轮缘啃进地面：大侧向力作用在接地点，形成绊翻力矩。
+        // 被撞得横向滑行时轮子卡住地面：很大的侧向力作用在接地点，形成侧翻力矩（绊倒侧翻）。
         const btScalar across = toward_zero(vs, dt * 2, d.trip_grip);
         v.body->applyForce(side * (across * scale), v.ground_point - v.body->getWorldTransform().getOrigin());
     } else {
@@ -690,7 +702,7 @@ void World::drive(Vehicle& v) {
     v.body->applyTorque(basis * (local * v.inertia));
 }
 
-// 异常保护：位置和朝向或速度非有限、单物理步位移超过限速允许的范围、或陷入地形以下时，
+// 状态回退：位置和朝向或速度非有限、单物理步位移超过限速允许的范围、或陷入地形以下时，
 // 回到最近一个合格位置和朝向并清零速度。
 void World::check_integrity(Vehicle& v) {
     btRigidBody& body = *v.body;

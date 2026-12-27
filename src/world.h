@@ -31,7 +31,7 @@ struct Vehicle {
     btVector3 inertia{0, 0, 0};
 
     btTransform previous;      // 上一物理步的刚体变换，用于插值
-    btTransform last_good;     // 最近一个通过异常保护检查的变换
+    btTransform last_good;     // 最近一个通过有效性检查的变换
     btVector3 pre_linvel{0, 0, 0};  // 求解前的速度，用于计算接近速度
     btVector3 pre_angvel{0, 0, 0};
 

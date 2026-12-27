@@ -1,4 +1,4 @@
-// 最小的 WSE2 扩展：一个转发 DLL，给 Lua 增加模块 hello，里面只有一个函数 add(a, b)。
+// 最小的 WSE2 扩展：一个代理 DLL，给 Lua 增加模块 hello，里面只有一个函数 add(a, b)。
 //
 // 编译成 lua5164.dll（64 位）或 lua51.dll（32 位），放进游戏目录，原件改名为
 // lua5164_wse2.dll 或 lua51_wse2.dll。完整的写法见 bridge/lua_bridge.cpp。

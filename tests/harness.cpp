@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <random>
 #include <string>
@@ -857,6 +858,45 @@ void config_file() {
     EXPECT(vp_config_load("missing.ini", &loaded) == VP_E_FILE, "%s", vp_last_error());
 }
 
+// ---- 碰撞形状 ----
+// 盒可以旋转，一台最多 16 个形状。
+void shapes() {
+    const char* path = "shapes_test.ini";
+    const auto load = [&](const std::string& body, vp_vehicle_desc& d) {
+        std::FILE* f = std::fopen(path, "w");
+        std::fprintf(f, "[vehicle.t]\nfriction = 0.02\nengine_accel = 0\nlateral_grip = 0\ntrip_grip = 0\n%s", body.c_str());
+        std::fclose(f);
+        vp_vehicle_desc_default(&d);
+        return vp_vehicle_desc_load(path, "t", &d);
+    };
+    vp_vehicle_desc ramp, slab, many;
+    // 斜面的 +Y 一端抬高 30°，放在上面的滑块应当滑向 -Y。
+    require(load("mass = 5000\ncom = 0, 0, 0.1\nshape = box, 0, 0, 0.1, 3, 3, 0.1\nshape = box, 0, 0, 1.5, 2, 2.4, 0.05, 30, 0, 0\n", ramp), "ramp");
+    require(load("mass = 20\ncom = 0, 0, 0.1\nshape = box, 0, 0, 0.1, 0.3, 0.3, 0.1\n", slab), "slab");
+    start();
+    flat();
+    cart(pose(0, 0, 0.02f), 0, ramp);
+    run(1);
+    const vp_handle s = cart(pose(0, 0, 2.2f), 0, slab);
+    run(0.8f);
+    EXPECT(state(s).pose.pos[1] < -0.8f && std::fabs(state(s).pose.pos[0]) < 0.1f, "slid to y %.2f, x %.2f", state(s).pose.pos[1], state(s).pose.pos[0]);
+    // 绕 X 轴转 90° 的薄板竖着落地，绕 Z 轴再转 90° 后厚度方向朝 X。
+    vp_vehicle_desc wall;
+    require(load("com = 0, 0, 0\nshape = box, 0, 0, 0, 1.5, 1, 0.2, 90, 0, 90\n", wall), "wall");
+    start();
+    flat();
+    const vp_handle w = cart(pose(0, 0, 1.0f), 0, wall);
+    run(0.2f);
+    EXPECT(std::fabs(state(w).pose.pos[2] - 1) < 0.05f, "a slab turned on edge stands %.2f m high", state(w).pose.pos[2]);
+
+    std::string lines;
+    for (int i = 0; i < VP_MAX_SHAPES; ++i) lines += "shape = sphere, 0, 0, 0.5, 0.3\n";
+    EXPECT(load(lines, many) == VP_OK && many.shape_count == 16, "%d shapes", many.shape_count);
+    EXPECT(load(lines + "shape = sphere, 0, 0, 0.5, 0.3\n", many) == VP_E_PARSE, "one more is refused: %s", vp_last_error());
+    EXPECT(load("shape = box, 0, 0, 0, 1, 1, 1, 90\n", many) == VP_E_PARSE, "an incomplete rotation is refused: %s", vp_last_error());
+    std::remove(path);
+}
+
 // N 台车持续行驶并互撞，返回每帧 CPU 用时（微秒）的均值、P99 与最大值。
 struct Cost {
     double mean, p99, max;
@@ -913,7 +953,7 @@ void budget() {
     run(2, [&](int) { asleep = std::max(asleep, stats().step_us_last); });
     EXPECT(stats().active == 0, "%u active of 32 parked, worst frame %.1f us", stats().active, asleep);
 
-    // 城镇里有两千多个固定碰撞盒。它们从不移动，没有载具活动时不应产生开销。
+    // 城镇里有两千多个静态碰撞盒。它们从不移动，没有载具活动时不应产生开销。
     start();
     flat();
     const float half[3] = {0.5f, 0.5f, 3.0f};
@@ -961,15 +1001,69 @@ struct Scenario {
 const Scenario kScenarios[] = {
     {"abi", abi},           {"settle", settle},     {"terrain_off", terrain_off}, {"terrain_slope", terrain_slope},
     {"drive", drive},       {"brake", brake},       {"crash", crash},             {"rollover", rollover},
-    {"native_cart", native_cart}, {"mass", mass}, {"statics", statics},   {"events", events}, {"agents", agents},     {"freeze", freeze},           {"config", config_file},
+    {"native_cart", native_cart}, {"mass", mass}, {"statics", statics},   {"events", events}, {"agents", agents},     {"freeze", freeze},           {"config", config_file}, {"shapes", shapes},
     {"support", support}, {"edge", edge}, {"inside_building", inside_building}, {"random_ops", random_ops}, {"budget", budget},     {"soak", soak},
 };
+
+// ---- collide：两台载具以几种速度相撞，不开游戏先看结果 ----
+vp_vehicle_desc load(const char* name) {
+    vp_vehicle_desc d = wagon();
+    require(vp_vehicle_desc_load(g_ini, name, &d), name);
+    return d;
+}
+
+// 形状在车体坐标里沿 axis 方向伸出多远，side 为 +1 或 -1
+float reach(const vp_vehicle_desc& d, int axis, float side) {
+    float r = 0;
+    for (int32_t i = 0; i < d.shape_count; ++i) {
+        const vp_shape& s = d.shapes[i];
+        const float half = s.type == VP_SHAPE_SPHERE ? s.size[0] : s.size[axis];
+        r = std::max(r, side * s.center[axis] + half);
+    }
+    return r;
+}
+
+int collide(const char* attacker, const char* target, float offset) {
+    const vp_vehicle_desc a = load(attacker), b = load(target);
+    std::printf("%s hits the side of %s, %.1f m from its centre, full throttle for 2 s, then brakes. Result for the target:\n", attacker, target, offset);
+    std::printf("speed m/s  max tilt deg  final tilt deg  turned deg  lifted m  moved m\n");
+    for (float v : {3.0f, 5.0f, 7.0f, 9.0f}) {
+        start();
+        flat();
+        const vp_handle hit = cart(pose(0, 0, 0.05f), 0, b);
+        run(1);
+        const vp_vehicle_state rest = state(hit);
+        const vp_handle driver = cart(pose(-(reach(a, 1, 1) + reach(b, 0, -1) + 0.3f), offset, 0.05f, -90), v, a);
+        float tilt = 0, lift = 0, turned = 0, last = 0;
+        run(6, [&](int frame) {
+            const float t = frame * kFrame;
+            control(driver, t < 2 ? 1.0f : 0.0f, 0, t < 2 ? 0.0f : 1.0f);
+            const vp_vehicle_state s = state(hit);
+            const float yaw = std::atan2(-s.pose.fwd[0], s.pose.fwd[1]);
+            turned += std::remainder(yaw - last, 6.2831853f);
+            last = yaw;
+            tilt = std::max(tilt, s.tilt_deg);
+            lift = std::max(lift, s.pose.pos[2] - rest.pose.pos[2]);
+        });
+        const vp_vehicle_state s = state(hit);
+        std::printf("%9.0f  %12.0f  %14.0f  %10.0f  %8.2f  %7.1f\n", v, tilt, s.tilt_deg, turned * 57.29578f, lift, std::hypot(s.pose.pos[0], s.pose.pos[1]));
+    }
+    vp_shutdown();
+    return 0;
+}
 
 }  // namespace
 
 int main(int argc, char** argv) {
     const std::string wanted = argc > 1 ? argv[1] : "all";
     g_ini = argc > 2 ? argv[2] : "config/vphys.ini";
+    if (wanted == "collide") {
+        if (argc < 5) {
+            std::printf("usage: vphys_harness collide <vphys.ini> <attacker> <target> [offset along the target, m]\n");
+            return 2;
+        }
+        return collide(argv[3], argv[4], argc > 5 ? std::strtof(argv[5], nullptr) : 0);
+    }
     bool matched = false;
     for (const Scenario& s : kScenarios) {
         if (wanted != "all" && wanted != s.name) continue;

@@ -12,7 +12,7 @@ bool to_transform(const vp_pose& pose, btTransform& out);
 vp_pose to_pose(const btTransform& t);
 void store(const btVector3& v, float out[3]);
 
-// 把 q 翻到与 reference 相同的半球。q 与 -q 表示同一姿态，但在两者之间插值会绕远路。
+// 让 q 与 reference 的点积为正，插值走最短的弧。q 与 -q 表示同一姿态，但在两者之间插值会绕远路。
 btQuaternion same_hemisphere(const btQuaternion& q, const btQuaternion& reference);
 
 // 位置线性插值，姿态沿最短弧插值。
