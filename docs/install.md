@@ -39,11 +39,7 @@
 <a id="合并配置"></a>
 ### 合并配置
 
-更新本工程后，旧的配置文件保留不动。对照仓库里的 `config/vphys.ini` 与 `lua/vphys_config.lua`，补上缺少的内容：
-
-| 缺少时的表现 | 补什么 |
-|---|---|
-| 只能用小键盘开车，没有按键提示 | `vphys_config.lua` 的 `foot_keys` 一节，以及 `start_hint`、`hint` 两行 |
+更新本工程后，旧的配置文件保留不动。对照仓库里的 `config/vphys.ini` 与 `lua/vphys_config.lua`，补上缺少的键；没有补上的功能不会启用，例如缺少 `foot_keys` 时只能用小键盘开车。
 
 <a id="加载失败对照表"></a>
 ## 加载失败对照表

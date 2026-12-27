@@ -32,7 +32,7 @@ Windows 11。游戏程序有三种，表中简称如下；没有注明的条目�
 |---|---|---|---|---|
 | <a id="v1"></a>V1 | 程序是 32 位还是 64 位 | 旧版只有 32 位；1.1.4.6 起两种都有。32 位程序带大地址标志（LAA） | 读安装包里全部 exe 和 dll 的 PE 头 | — |
 | <a id="v2"></a>V2 | Lua 的版本 | 旧版为 LuaJIT 2.0.4，1.1.3.3 起为 LuaJIT 2.1，接口都与 Lua 5.1 兼容 | 游戏内打印 `jit.version`，查 Lua DLL 的字符串与导出表 | 换成标准 Lua 5.1 也能用同一个代理 DLL |
-| <a id="v3"></a>V3 | `ffi.load` 能否直接加载 DLL | 不能，`ffi`、`package.loadlib`、`package.cpath` 都被禁用 | 旧版在游戏内查 `package.preload.ffi`；1.1.5.8 查安装包里的 `luaGuide.html` | `lua/vphys_ffi.lua` 用 `ffi.load`[\[8\]](references.md#ref-8) 调用同一个 DLL，给能用 `ffi` 的环境准备 |
+| <a id="v3"></a>V3 | `ffi.load` 能否直接加载 DLL | 不能，`ffi`、`package.loadlib`、`package.cpath` 都被禁用 | 旧版在游戏内查 `package.preload.ffi`；1.1.5.8 查安装包里的 `luaGuide.html` | 游戏里用代理 DLL；不开游戏的测试用 `lua/vphys_ffi.lua`，它通过 `ffi.load`[\[8\]](references.md#ref-8) 调用同一个 DLL |
 | <a id="v4"></a>V4 | `require` 能否加载 C 模块 | 不能，`lua51.dll` 的导入表里没有任何 `LoadLibrary*` | 用独立程序加载原版 `lua51.dll`，再 `require` 一个 C 模块 | — |
 | <a id="v5"></a>V5 | WSE2 有没有加载 DLL 的脚本操作 | 没有 | 检索 SDK 的 `header_operations_addon.py` 和 PDB 符号 | 有的话直接用它，不需要代理 DLL |
 | <a id="v6"></a>V6 | 代理 DLL 应该在哪里登记模块 | 替换 `luaL_openlibs`。WSE2 调用它之后才执行 `main.lua`，登记一定早于脚本 | 反汇编 `WSELuaManager::initialize` | — |
@@ -134,7 +134,6 @@ Windows 11。游戏程序有三种，表中简称如下；没有注明的条目�
 | 编号 | 问题 | 结论 | 验证方法 | 不成立时 |
 |---|---|---|---|---|
 | <a id="v17"></a>V17 | 引擎自带什么物理引擎 | 32 位是 Havok 2012，64 位是 Bullet，都静态链接在 exe 里。本工程的 Bullet 是 DLL 私有的，互不影响 | 查 exe 字符串、PDB 符号和更新日志 | — |
-| <a id="v20"></a>V20 | Bullet 3.25 是否移除了 `btClock` | 没有，在 `LinearMath/btQuickprof.h`。`CProfileManager` 默认不可用 | 查源码 | 用 `std::chrono` |
 | <a id="v48"></a>V48 | 能否在 Lua 协程里调用引擎操作 | 能。连续 300 s、约 18 万轮，没有崩溃，内存稳定 | 旧版，每帧读写并强制垃圾回收 | — |
 | <a id="v50"></a>V50 | 能否在 Lua 协程里读文件 | **不能**，`dofile`、`loadfile`、`io.open` 会找错目录或使游戏崩溃 | [原因](#v50-原因) | 在协程外读好再传进去 |
 
@@ -266,9 +265,7 @@ Windows 11。游戏程序有三种，表中简称如下；没有注明的条目�
 | 只写物件的矩阵 | 与写入值相同 | 不动 | 留在原地 |
 | 同时写物件与显示实体的矩阵 | 与写入值相同 | 正确，没有跳变 | 留在原地 |
 
-写入前先查版本表、再核对函数开头的机器码。表里没有这个 exe，或机器码不符，就拒绝写入。
-
 <a id="v50-原因"></a>
 ### V50 协程里读文件会崩溃
 
-`dofile`、`loadfile`、`io.open` 用到的脚本目录存在 `lua_State` 的附加字段里，而新建协程时 WSE2 没有初始化这个字段。残留的值不同，表现也不同：找不到文件，或者直接崩溃。三种程序都在前 3 个协程内崩溃，在协程外执行同样的操作正常。这是 WSE2 的缺陷，与本工程无关。
+`dofile`、`loadfile`、`io.open` 用到的脚本目录存在 `lua_State` 的附加字段里，而新建协程时 WSE2 没有初始化这个字段。残留的值不同，表现也不同：找不到文件，或者直接崩溃。三种程序都在前 3 个协程内崩溃，在协程外执行同样的操作正常。这是 WSE2 的缺陷。

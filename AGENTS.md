@@ -101,7 +101,7 @@ New entries go at the end of `scene_props`. Inserting one in the middle shifts t
 ## Conventions
 
 - Comments say what the code does now. Add the reason only when it is not obvious.
-- Use the terms in [docs/glossary.md](docs/glossary.md). Say "position and rotation", "proxy DLL" or "game scripts" rather than project slang.
+- Use the terms in [docs/glossary.md](docs/glossary.md) in docs, comments and messages.
 - `README.md` (Chinese) and `README.en.md` say the same things. Change both together.
 - Docs describe how things are now. History belongs in commit messages.
 - Cite outside sources as `[n]` and list them in `docs/references.md` with what each supports.

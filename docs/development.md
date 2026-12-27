@@ -104,7 +104,7 @@ lua/
   vphys_game.lua         游戏脚本
   vphys_config.lua       设置
   vphys_selftest.lua     游戏内自检
-  vphys_ffi.lua          备选的调用方式，供能用 ffi 的 Lua 环境
+  vphys_ffi.lua          用 ffi 直接调用 DLL，供不开游戏的测试
   msfiles/               操作码表
 config/
   vphys.ini              物理参数，含三种自带载具
