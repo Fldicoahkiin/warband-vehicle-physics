@@ -271,8 +271,7 @@ The detailed documents are in Chinese.
 | [Tuning and known risks](docs/risks.md) | Adjusting the feel; where to look first when something is wrong |
 | [Design](docs/design.md) | Architecture, algorithms, DLL interface, notes on Bullet |
 | [Verified engine behaviour](docs/verification.md) | What Warband and WSE2 can and cannot do, and how each was tested |
-| [Milestones and measurements](docs/milestones.md) | Order of work, pass criteria, performance and long-run data |
-| [Features and evidence](docs/evidence.md) | Where each feature lives and how to check it again |
+| [Validation](docs/validation.md) | Pass criteria, performance and long-run data, which test covers what |
 | [Build and test](docs/development.md) | Building, testing, folder layout |
 | [Distribution and maintenance](docs/distribution.md) | Shipping with a module, supporting new WSE2 versions |
 | [Glossary](docs/glossary.md) | Chinese and English terms |

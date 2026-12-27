@@ -1,6 +1,6 @@
 // WSE2 的 Lua 沙箱禁用了 ffi、package.loadlib 与 C 模块加载器，脚本没有任何加载 DLL 的途径。
 // 本文件生成与 WSE2 的 Lua DLL 同名的文件（x86 为 lua51.dll，x64 为 lua5164.dll）：
-// 全部导出转发给原件（改名加 _wse2 后缀），只在
+// 全部导出转发给原版 DLL（改名加 _wse2 后缀），只在
 // luaL_openlibs 之后把固定的一个模块登记为 package.preload.vphys。沙箱的其余限制不变，
 // 脚本仍然不能加载任意 DLL。
 #define WIN32_LEAN_AND_MEAN

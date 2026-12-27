@@ -1,7 +1,7 @@
 -- prop 与刚体的游戏脚本：注册、下发指令、推进、写回、分发事件。
 --
--- 状态权威在 DLL。游戏到 DLL 的位置和朝向写入只发生在 register / teleport / reset / 任务开始；
--- 每帧只有 DLL 到 prop 的单向写回。本文件不做物理运算。
+-- 载具的位置和朝向由 DLL 决定，每帧写回 prop。反方向的写入只发生在 register、teleport、reset 和唤醒时。
+-- 本文件不做物理运算。
 
 local cfg = dofile("vphys_config.lua")
 

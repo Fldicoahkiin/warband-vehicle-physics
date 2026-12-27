@@ -237,7 +237,7 @@ typedef struct vp_event {
     float     value;        /* 人马碰撞：接近速度中由载具自身运动贡献的部分，m/s */
 } vp_event;
 
-/* 载具附近的一个人或一匹马，近似为直立的盒。权威在引擎，DLL 只用它判断碰撞。 */
+/* 载具附近的一个人或一匹马，近似为直立的盒。位置由引擎决定，DLL 只用它判断碰撞。 */
 typedef struct vp_agent {
     int32_t id;        /* 引擎的 agent 编号 */
     float   pos[3];    /* m，脚底中心 */

@@ -284,8 +284,7 @@ cmake --preset win-x64; cmake --build --preset win-x64; ctest --preset win-x64
 | [调参与已知风险](docs/risks.md) | 手感怎样调，出问题先查哪里 |
 | [设计](docs/design.md) | 架构、算法、DLL 接口、Bullet 使用注意 |
 | [环境核实表](docs/verification.md) | 战团和 WSE2 能做什么、不能做什么，附验证方法 |
-| [里程碑与验收数值](docs/milestones.md) | 开发顺序、通过标准、性能与长时间运行数据 |
-| [能力与证据](docs/evidence.md) | 每项能力在哪里实现，怎样重新验证 |
+| [验证标准与数据](docs/validation.md) | 怎样算正常，性能与长时间运行数据，改了哪里跑哪个测试 |
 | [构建与测试](docs/development.md) | 编译、测试、目录说明 |
 | [发放与维护](docs/distribution.md) | 随模组发放，适配新版 WSE2 |
 | [术语](docs/glossary.md) | 中英文对照与含义 |

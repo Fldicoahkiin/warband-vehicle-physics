@@ -1,10 +1,10 @@
 // 最小的 WSE2 扩展：一个代理 DLL，给 Lua 增加模块 hello，里面只有一个函数 add(a, b)。
 //
-// 编译成 lua5164.dll（64 位）或 lua51.dll（32 位），放进游戏目录，原件改名为
+// 编译成 lua5164.dll（64 位）或 lua51.dll（32 位），放进游戏目录，原版 DLL改名为
 // lua5164_wse2.dll 或 lua51_wse2.dll。完整的写法见 bridge/lua_bridge.cpp。
 #include <windows.h>
 
-// 转发表用到的两个名字：原件的模块名，和替换 luaL_openlibs 的函数的链接名。
+// 转发表用到的两个名字：原版 DLL的模块名，和替换 luaL_openlibs 的函数的链接名。
 #if defined(_M_X64)
 #define LUA_ORIGINAL "lua5164_wse2"
 #define BRIDGE_OPENLIBS "bridge_openlibs"
@@ -18,7 +18,7 @@ struct lua_State;
 using lua_CFunction = int(__cdecl*)(lua_State*);
 constexpr int kGlobalsIndex = -10002;  // Lua 5.1 的 LUA_GLOBALSINDEX
 
-// 只取用得到的 Lua C API，从原件里拿。
+// 只取用得到的 Lua C API，从原版 DLL里拿。
 struct {
     void(__cdecl* luaL_openlibs)(lua_State*);
     void(__cdecl* lua_getfield)(lua_State*, int, const char*);
@@ -33,7 +33,7 @@ struct {
 
 static bool resolve_lua() {
     if (lua.luaL_openlibs) return true;
-    // 原件已经因为转发表而被系统加载，这里只是取得它的句柄。
+    // 原版 DLL 已经因为转发表而被系统加载，这里只是取得它的句柄。
     const HMODULE original = GetModuleHandleA(LUA_ORIGINAL ".dll");
     if (!original) return false;
     auto api = lua;
@@ -60,7 +60,7 @@ static int __cdecl open_hello(lua_State* L) {
     return 1;
 }
 
-// 转发表把 luaL_openlibs 指到这里，其余导出直接指向原件。
+// 转发表把 luaL_openlibs 指到这里，其余导出直接指向原版 DLL。
 extern "C" void __cdecl bridge_openlibs(lua_State* L) {
     if (!resolve_lua()) return;
     lua.luaL_openlibs(L);

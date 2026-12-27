@@ -26,7 +26,7 @@ foreach ($t in $targets) {
     $t.Original = Join-Path $GameDir "$($t.Lua)_wse2.dll"
     $t.Engine = "vphys_$($t.Arch).dll"
 }
-# 在游戏里实测过的原件的 SHA256。其他版本只要导出表匹配也能装，但会给出警告；-TestedOnly 时拒绝。
+# 在游戏里实测过的原版 DLL 的 SHA256。其他版本只要导出表匹配也能装，但会给出警告；-TestedOnly 时拒绝。
 $tested = @{
     '259E5609FD25B72B64A539CC82697E6803054EFFD81259A591634BC9B069FC4A' = 'WSE2 1.1.1.8 lua51.dll'
     'AA76A612F360ADEAA2A90C6149ECA8768C04A4AE97CC4BC2E79691A13458062A' = 'WSE2 1.1.4.6、1.1.5.0 lua51.dll'
@@ -162,7 +162,7 @@ if ($Uninstall) {
     foreach ($t in $targets) {
         if ($others) { break }
         if (-not (Test-Path -LiteralPath $t.Original)) { continue }
-        # WSE2 更新后同名位置已是新的原件，这时只需删掉旧原件。
+        # WSE2 更新后同名位置已是新的原版 DLL，这时只需删掉旧的原版 DLL。
         if ((Test-Path -LiteralPath $t.Bridge) -and -not (Test-Bridge $t.Bridge)) { Remove-Item -LiteralPath $t.Original }
         else { Move-Item -LiteralPath $t.Original $t.Bridge -Force }
     }
@@ -194,7 +194,7 @@ if (-not (Test-Path "$moduleDir\module.ini")) { throw "找不到模组 $moduleDi
 foreach ($t in $targets) {
     $t.NewBridge = Get-Built $t.Arch "$($t.Lua).dll"
     $t.NewEngine = Get-Built $t.Arch $t.Engine
-    # 不是代理 DLL 就是 WSE2 的原件：首次安装，或 WSE2 更新后覆盖了代理 DLL。
+    # 不是代理 DLL 就是 WSE2 的原版 DLL：首次安装，或 WSE2 更新后覆盖了代理 DLL。
     $t.Fresh = (Test-Path -LiteralPath $t.Bridge) -and -not (Test-Bridge $t.Bridge)
     if (-not $t.Fresh -and -not (Test-Path -LiteralPath $t.Original)) { throw "找不到 WSE2 的 $($t.Lua).dll，重新安装 WSE2。" }
     $source = if ($t.Fresh) { $t.Bridge } else { $t.Original }
