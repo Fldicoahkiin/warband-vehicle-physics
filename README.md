@@ -43,7 +43,7 @@
 
 没有生效时，看日志 `Modules\Native\lua\vphys.log`，对照[加载失败对照表](docs/install.md#加载失败对照表)。装进其他模组、更新和卸载见[安装与排错](docs/install.md)。
 
-已在 WSE2 1.1.5.9、1.1.5.8 的 64 位和 32 位程序，以及 1.1.1.8（只有 32 位）上实测；模组测过原版、Prophesy of Pendor 和 Viking Conquest。
+已在 WSE2 1.1.4.6、1.1.5.0、1.1.5.7、1.1.5.8、1.1.5.9 的 64 位和 32 位程序，以及 1.1.1.8（只有 32 位）上实测；模组测过原版、Prophesy of Pendor 和 Viking Conquest。
 
 <a id="工作原理"></a>
 ## 工作原理
@@ -158,7 +158,7 @@ int __cdecl l_focus(lua_State* L) {
 
 你的 DLL 的接口可以参照 `include/vphys.h`：只导出 `extern "C"` 函数；结构体只用固定长度的字段，由调用方填写的结构体首字段是自身大小；会失败的函数返回错误码；C++ 异常不越过 DLL 的边界；静态链接 C 运行库（`/MT`）；提供一个返回接口版本的函数。
 
-**转发表**通常不用重新生成。`bridge/lua_forwards.h` 是 32 位与 64 位原版 DLL 导出函数的并集，覆盖 WSE2 1.1.1.8 到 1.1.5.9。新版 WSE2 增加了函数、安装脚本提示缺少时，见[适配新的 WSE2 版本](docs/distribution.md#适配新的-wse2-版本)。
+**转发表**通常不用重新生成。`bridge/lua_forwards.h` 是 32 位与 64 位原版 DLL 导出函数的并集，覆盖上面实测过的全部 WSE2 版本。新版 WSE2 增加了函数、安装脚本提示缺少时，见[适配新的 WSE2 版本](docs/distribution.md#适配新的-wse2-版本)。
 
 **安装脚本** `tools/install.ps1` 写死了本工程的文件名。可以借用的部分是：改名保留原版 DLL、比对导出表、按清单卸载。
 

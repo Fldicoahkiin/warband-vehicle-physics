@@ -32,7 +32,7 @@ bl_info = {
     "name": "vphys vehicles (Mount & Blade: Warband)",
     "author": "Flacier",
     "version": (1, 0, 0),
-    "blender": (4, 2, 0),
+    "blender": (5, 3, 0),
     "location": "File > Export > vphys vehicles",
     "category": "Import-Export",
 }

@@ -42,7 +42,7 @@ You get one prison cart (2400 kg, slow, shoves other vehicles aside), two carts 
 
 If nothing happens, read the log `Modules\Native\lua\vphys.log` and look it up in the [table of loading errors](docs/install.md#加载失败对照表). For other modules, updates and removal see [Install and troubleshoot](docs/install.md) (both in Chinese).
 
-Tested in game on WSE2 1.1.5.9 and 1.1.5.8 (64-bit and 32-bit) and 1.1.1.8 (32-bit only), with Native, Prophesy of Pendor and Viking Conquest.
+Tested in game on WSE2 1.1.4.6, 1.1.5.0, 1.1.5.7, 1.1.5.8 and 1.1.5.9 (64-bit and 32-bit) and 1.1.1.8 (32-bit only), with Native, Prophesy of Pendor and Viking Conquest.
 
 ## How it works
 
@@ -151,7 +151,7 @@ int __cdecl l_focus(lua_State* L) {
 
 For your DLL's interface, follow `include/vphys.h`: export only `extern "C"` functions; use fixed-size fields, and start every struct the caller fills in with its own size; return error codes from functions that can fail; let no C++ exception leave the DLL; link the C runtime statically (`/MT`); provide a function that returns the interface version.
 
-You rarely need to regenerate the **forwarding table**. `bridge/lua_forwards.h` is the union of the exports of the 32-bit and 64-bit originals and covers WSE2 1.1.1.8 to 1.1.5.9. If a newer WSE2 adds functions and the installer reports them missing, see [Support a new WSE2 version](docs/distribution.md#适配新的-wse2-版本).
+You rarely need to regenerate the **forwarding table**. `bridge/lua_forwards.h` is the union of the exports of the 32-bit and 64-bit originals and covers every WSE2 version listed as tested above. If a newer WSE2 adds functions and the installer reports them missing, see [Support a new WSE2 version](docs/distribution.md#适配新的-wse2-版本).
 
 The **installer** `tools/install.ps1` hard-codes this project's file names. The parts worth reusing are keeping the original under another name, comparing export tables, and uninstalling from a recorded list.
 
