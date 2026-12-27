@@ -5,7 +5,7 @@
   <img alt="vphys: vehicle physics for Warband WSE2. Two wireframe carts collide and one is flipped over" src="docs/assets/hero-en-light.svg" width="100%">
 </picture>
 
-[中文](README.md) · **English** · [Demo video](https://github.com/Fldicoahkiin/warband-vehicle-physics/releases) · [Make your own vehicle](docs/custom-vehicles.md) · [Guide for AI agents](AGENTS.md)
+[中文](README.md) · **English** · [Demo video](https://www.bilibili.com/video/BV14x2EzcE4n/) · [Make your own vehicle](docs/custom-vehicles.md) · [Guide for AI agents](AGENTS.md)
 
 vphys gives the carts in Mount & Blade: Warband (WSE2) real physics: weight, inertia, and collisions you can feel. Drive them, crash them, tip them over, pile them up, run people and horses down. It works with your own models too. Single-player only.
 
@@ -13,7 +13,7 @@ The simulation runs in a separate C++ DLL built on the rigid-body dynamics of Bu
 
 ![A side impact at normal speed, then in slow motion with collision shapes, impulse and tilt](docs/assets/tumble.webp)
 
-This is a clip from the [demo video](https://github.com/Fldicoahkiin/warband-vehicle-physics/releases). Every event plays at normal speed first, then in slow motion with collision shapes, centre of mass, speed, impulse, tilt and the time each frame takes to compute. On-screen text is in Chinese.
+This is a clip from the [demo video](https://www.bilibili.com/video/BV14x2EzcE4n/) on Bilibili; the original file is on the [release page](https://github.com/Fldicoahkiin/warband-vehicle-physics/releases). Every event plays at normal speed first, then in slow motion with collision shapes, centre of mass, speed, impulse, tilt and the time each frame takes to compute. On-screen text is in Chinese.
 
 | You want to | Go to |
 |---|---|

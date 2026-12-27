@@ -5,7 +5,7 @@
   <img alt="vphys：战团 WSE2 载具物理。两台线框马车相撞，其中一台被撞翻" src="docs/assets/hero-zh-light.svg" width="100%">
 </picture>
 
-**中文** · [English](README.en.md) · [演示视频](https://github.com/Fldicoahkiin/warband-vehicle-physics/releases) · [制作自己的载具](docs/custom-vehicles.md) · [给 AI 的说明](AGENTS.md)
+**中文** · [English](README.en.md) · [演示视频](https://www.bilibili.com/video/BV14x2EzcE4n/) · [制作自己的载具](docs/custom-vehicles.md) · [给 AI 的说明](AGENTS.md)
 
 给《骑马与砍杀：战团》WSE2 的马车加上真实的物理：有重量和惯性，能驾驶、互撞、侧翻、堆叠，也会撞倒人和马。你自己做的模型也能用。只支持单机。
 
@@ -13,7 +13,7 @@
 
 ![侧面撞击：先是正常速度，再慢放并标出碰撞形状、冲量和倾角](docs/assets/tumble.webp)
 
-上面是[演示视频](https://github.com/Fldicoahkiin/warband-vehicle-physics/releases)的一段。每个事件先按正常速度放一遍，再慢放，并标出碰撞形状、质心、速度、冲量、倾角和每帧的计算用时。
+上面是[演示视频](https://www.bilibili.com/video/BV14x2EzcE4n/)的一段，原片可以在[发布页](https://github.com/Fldicoahkiin/warband-vehicle-physics/releases)下载。每个事件先按正常速度放一遍，再慢放，并标出碰撞形状、质心、速度、冲量、倾角和每帧的计算用时。
 
 | 想做什么 | 看这里 |
 |---|---|
