@@ -22,6 +22,7 @@ mission_cam_set_mode = 2001
 mission_cam_set_position = 2011
 set_fixed_point_multiplier = 2124
 store_mission_timer_a_msec = 2365
+agent_cancel_current_animation = 3322
 try_for_agents = 12
 agent_is_human = 1704
 agent_is_ally = 1706
@@ -39,6 +40,8 @@ agent_clear_scripted_mode = 1735
 agent_set_speed_limit = 1736
 agent_fade_out = 1749
 agent_get_speed = 1689
+agent_get_speed_modifier = 2067
+agent_set_speed_modifier = 2093
 agent_get_team = 1770
 agent_set_team = 1771
 agent_get_look_position = 1709
@@ -49,6 +52,8 @@ spawn_agent = 1972
 finish_mission = 1907
 set_mission_result = 1906
 main_hero_fallen = 1006
+store_trigger_param_1 = 2071
+set_trigger_result = 2075
 spawn_around_party = 1100
 start_encounter = 1300
 party_add_members = 1610
@@ -73,6 +78,13 @@ change_screen_map = 2052
 jump_to_menu = 2060
 set_jump_mission = 1911
 jump_to_scene = 1910
+scene_set_day_time = 1266
+scene_set_disable_grass = 4509
+scene_set_hill_height = 4511
+scene_set_ruggedness = 4512
+scene_set_vegetation = 4513
+scene_set_region_type = 4515
+scene_set_outer_terrain = 4503
 heal_party = 1225
 store_troop_health = 2175
 party_count_companions_of_type = 1631
@@ -101,6 +113,8 @@ mission_cam_get_aperture = 2013
 
 lhs_operations = [
 	mission_cam_get_aperture,
+	store_trigger_param_1,
+	agent_get_speed_modifier,
 	get_player_agent_own_troop_kill_count,
 	party_get_morale,
 	party_get_slot,

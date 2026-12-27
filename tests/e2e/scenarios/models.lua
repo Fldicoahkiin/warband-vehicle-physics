@@ -1,5 +1,5 @@
 -- config/models.ini 里的每个模型在游戏里过一遍：生成 prop，落地停稳，再被囚车撞上。
--- 检查：能注册，停稳，写回引擎的位置和朝向与 DLL 一致，被撞时有碰撞事件，没有异常保护。
+-- 检查：能注册，停稳，写回引擎的位置和朝向与 DLL 一致，被撞时有碰撞事件，没有状态回退。
 -- 当前模组没有的 prop 记一行后跳过；原版的模型在 Prophesy of Pendor 里也能测。
 local M, world = E2E.M, E2E.world()
 local player, ram = world.player, nil

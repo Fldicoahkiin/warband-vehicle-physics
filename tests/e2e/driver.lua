@@ -62,7 +62,7 @@ return function(M, case)
         return n
     end
 
-    -- 地图上最平坦、没有固定碰撞盒的方形场地。half 为半边长，返回中心 x, y。
+    -- 地图上最平坦、没有静态碰撞盒的方形场地。half 为半边长，返回中心 x, y。
     function E2E.open_field(half)
         local world, best, X, Y = E2E.world(), math.huge
         local s = world.scene
@@ -93,6 +93,8 @@ return function(M, case)
     local function prepare_party()
         game.heal_party(0)
         game.troop_set_health(0, 100)
+        for _, item in ipairs(case.outfit or {}) do game.troop_add_item(0, item) end
+        if case.outfit and #case.outfit > 0 then game.troop_equip_items(0) end
         if game.party_get_num_companions(0, 0) < 20 then
             for _, t in ipairs(case.own or {}) do
                 game.party_add_members(0, t[1], t[2])
@@ -171,7 +173,7 @@ return function(M, case)
         if not ok then E2E.log("ERROR", why) end
     end
 
-    -- 1.1.1.8 没有 getNumTemplates，也不能给脚本挂钩，用大地图每帧都会调用的操作代替。
+    -- 1.1.1.8 没有 getNumTemplates，也不能拦截脚本，用大地图每帧都会调用的操作代替。
     local modern = pcall(function() return game.getNumTemplates() end)
     if modern then
         game.hookScript(game.script.game_get_date_text, function()
@@ -184,10 +186,47 @@ return function(M, case)
 
     ---------------------------------------------------------------- 战斗中
 
+    -- 录像用：换到指定的场景和时刻，平坦的草原，不长高草。
+    if (case.scene or -1) >= 0 then
+        local switched = false
+        game.hookOperation("jump_to_scene", function()
+            if switched or not launched then return true end
+            switched = true
+            game.scene_set_disable_grass(case.scene, 1)
+            game.scene_set_hill_height(case.scene, 6)
+            game.scene_set_ruggedness(case.scene, 4)
+            game.scene_set_vegetation(case.scene, 20)
+            game.scene_set_region_type(case.scene, 3)
+            game.scene_set_outer_terrain(case.scene, "outer_terrain_plain")
+            game.jump_to_scene(case.scene)
+            return false
+        end)
+    end
+
     -- 战斗分出胜负后任务继续，直到场景脚本结束。
     game.hookOperation("finish_mission", function() return not E2E.frame end)
 
+    -- 玩家倒下时原版脚本会弹出撤退结算框，战斗停在那里等人确认。测试期间玩家不受伤害。
+    local deliver_damage = game.agent_deliver_damage_to_agent
+    game.agent_deliver_damage_to_agent = function(dealer, agent, ...)
+        local world = E2E.world()
+        if E2E.frame and world and agent == world.player then return end
+        return deliver_damage(dealer, agent, ...)
+    end
+    local TI_BEFORE_MISSION_START, TI_ON_AGENT_HIT = -19, -28
+
     for _, template in ipairs(case.templates) do
+        if (case.hour or -1) >= 0 then
+            game.addTrigger(template, TI_BEFORE_MISSION_START, 0, 0, function()
+                game.scene_set_day_time(case.hour)
+                return false
+            end)
+        end
+        game.addTrigger(template, TI_ON_AGENT_HIT, 0, 0, function()
+            local world = E2E.world()
+            if E2E.frame and world and game.store_trigger_param_1(0) == world.player then game.set_trigger_result(0) end
+            return false
+        end)
         game.addTrigger(template, 0, 0, 0, function()
             local world = E2E.world()
             if not world then return false end
@@ -207,8 +246,11 @@ return function(M, case)
                 if not ok then E2E.log("ERROR", why) end
             end
             if E2E.frame then
-                if game.agent_is_alive(world.player) then game.agent_set_hit_points(world.player, 100, 0) end
-                local ok, why = pcall(E2E.frame)
+                local ok, why = pcall(function()
+                    if not game.agent_is_alive(world.player) then error("the player fell") end
+                    game.agent_set_hit_points(world.player, 100, 0)
+                    E2E.frame()
+                end)
                 if not ok then
                     E2E.frame = nil
                     E2E.log("ERROR", why)

@@ -1,5 +1,5 @@
 -- 长时间运行：14 台车随机行驶、互撞、撞人马，玩家反复上下车。时长由 run.ps1 的 -Seconds 决定。
--- 检查：没有异常保护，没有丢事件，位置和朝向与速度始终是有限值。每分钟写一行统计。
+-- 检查：没有状态回退，没有丢事件，位置和朝向与速度始终是有限值。每分钟写一行统计。
 local M, world = E2E.M, E2E.world()
 local player, seconds = world.player, E2E.case.seconds
 math.randomseed(11)
@@ -21,26 +21,61 @@ end
 local function chance(p) return math.random() < p end
 
 local seen, bad, rides, last_driven = {}, 0, 0, nil
-M.on_event(function(name, _, _, event)
+-- 每台车上一帧的状态和最近一次放置的时间，触发状态回退时写进日志
+local before, placed, began = {}, {}, world.time
+M.on_event(function(name, vehicle, _, event)
     seen[name] = (seen[name] or 0) + 1
+    if name == "fault" then
+        local was, p = before[vehicle.prop], placed[vehicle.prop] or { time = began, how = "start" }
+        E2E.logf(
+            "fault prop=%d x=%.1f y=%.1f above_ground=%.2f tilt=%.0f speed=%.1f, %.1f s after %s",
+            vehicle.prop, was.x, was.y, was.z - world.ground(was.x, was.y), was.tilt, was.speed, world.time - p.time, p.how
+        )
+    end
     if event.agent then seen.agent = (seen.agent or 0) + 1 end
 end)
 
 local function finite(v) return v == v and math.abs(v) < 1e6 end
 
+-- 玩家周围 20 m 内的空位：在地图范围里，离别的车至少 5 m。放进别的车里会被强行弹开，触发状态回退。
+-- taken 是这一批里已经放下、位置还没写回的车。
+local function free_spot(at, taken)
+    local s = world.scene
+    for _ = 1, 40 do
+        local x, y = at.x + math.random(-20, 20), at.y + math.random(-20, 20)
+        local free = x > s.x + 5 and x < s.x + (s.nx - 1) * s.spacing - 5 and y > s.y + 5 and y < s.y + (s.ny - 1) * s.spacing - 5
+        for _, v in ipairs(world.list) do
+            local o = v.pos.o
+            if (o.x - x) ^ 2 + (o.y - y) ^ 2 < 25 then free = false end
+        end
+        for _, o in ipairs(taken) do
+            if (o.x - x) ^ 2 + (o.y - y) ^ 2 < 25 then free = false end
+        end
+        if free then return x, y end
+    end
+end
+
 local function drive_everything()
     for _, v in ipairs(world.list) do
         if v ~= world.driven then
-            if v.tilt > 60 then M.reset(v.prop) end
+            if v.tilt > 60 then
+                placed[v.prop] = { time = world.time, how = "reset" }
+                M.reset(v.prop)
+            end
             M.control(v.prop, chance(0.85) and 1 or -1, math.random() * 2 - 1, 0)
         end
     end
     -- 开远了的车放回玩家身边，让撞击持续发生
-    local at = E2E.position(player)
+    local at, taken = E2E.position(player), {}
     for _, v in ipairs(world.list) do
         local o = v.pos.o
         if v ~= world.driven and (o.x - at.x) ^ 2 + (o.y - at.y) ^ 2 > 3600 then
-            M.teleport(v.prop, E2E.pose(at.x + math.random(-20, 20), at.y + math.random(-20, 20), 0.3, math.random() * 360))
+            local x, y = free_spot(at, taken)
+            if x then
+                taken[#taken + 1] = { x = x, y = y }
+                placed[v.prop] = { time = world.time, how = "teleport" }
+                M.teleport(v.prop, E2E.pose(x, y, 0.3, math.random() * 360))
+            end
         end
     end
     held[KEY.toggle], held[KEY.forward] = chance(0.12), chance(0.9)
@@ -56,7 +91,7 @@ local function gather_agents()
     end
 end
 
-local began, next_drive, next_gather, next_report = world.time, 0, 0, world.time + 60
+local next_drive, next_gather, next_report = 0, 0, world.time + 60
 E2E.frame = function()
     local now, stats = world.time, M.native.stats()
     if world.driven ~= last_driven then
@@ -66,6 +101,9 @@ E2E.frame = function()
     for _, v in ipairs(world.list) do
         local o = v.pos.o
         if not (finite(o.x) and finite(o.y) and finite(o.z) and finite(v.speed)) then bad = bad + 1 end
+        local was = before[v.prop] or {}
+        was.x, was.y, was.z, was.tilt, was.speed = o.x, o.y, o.z, v.tilt, v.speed
+        before[v.prop] = was
     end
     if now >= next_drive then
         next_drive = now + 0.8

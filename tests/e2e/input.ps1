@@ -45,10 +45,15 @@ function Send-GameClick($Process, [double] $X, [double] $Y) {
     [GameInput]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 90
 }
 
-# 按住一个键若干毫秒，按扫描码发送。
-function Send-GameKey($Process, [byte] $Scan, [int] $Milliseconds) {
+# 按下或松开一个键，按扫描码发送。
+function Set-GameKey($Process, [byte] $Scan, [bool] $Down) {
     if (-not (Test-GameFront $Process)) { Set-GameFront $Process }
     if (-not (Test-GameFront $Process)) { throw '战团窗口不在最前面，停止发送按键。' }
-    [GameInput]::keybd_event(0, $Scan, 8, [UIntPtr]::Zero); Start-Sleep -Milliseconds $Milliseconds
-    [GameInput]::keybd_event(0, $Scan, 10, [UIntPtr]::Zero)
+    [GameInput]::keybd_event(0, $Scan, $(if ($Down) { 8 } else { 10 }), [UIntPtr]::Zero)
+}
+
+# 按住一个键若干毫秒。
+function Send-GameKey($Process, [byte] $Scan, [int] $Milliseconds) {
+    Set-GameKey $Process $Scan $true; Start-Sleep -Milliseconds $Milliseconds
+    Set-GameKey $Process $Scan $false
 }

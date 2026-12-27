@@ -20,10 +20,16 @@ param(
     [Parameter(Mandatory)] [string] $GameDir,
     [string] $Module = 'Native',
     [ValidateSet('x64', 'x86')] [string] $Arch = 'x64',
-    [ValidateSet('selftest', 'ram', 'soak', 'models')] [string] $Scenario = 'selftest',
+    [ValidateSet('selftest', 'keys', 'ram', 'soak', 'models', 'custom')] [string] $Scenario = 'selftest',
     [ValidateSet('field', 'streets', 'ladder', 'belfry', 'sally', 'keep', 'raid', 'bandits', 'town')] [string] $Battle = 'field',
     [int] $Seconds = 60,
     [string] $ScenarioFile,
+    # 原版物品编号，进战场前给玩家穿上
+    [int[]] $Outfit = @(),
+    # 野战改在这个场景编号里打，-1 为大地图决定
+    [int] $Scene = -1,
+    # 战场的时刻，0～23，-1 为大地图决定
+    [int] $Hour = -1,
     # 测试自己编译的 DLL 时传 .\build，默认用 dist 里的
     [string] $BinDir,
     # 主菜单「新游戏」的位置，占窗口宽、高的比例。Prophesy of Pendor 用 0.144, 0.331
@@ -62,13 +68,16 @@ function Install-Lab {
     if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }
     Copy-Item -LiteralPath $source $target -Recurse
     if (Test-Path -LiteralPath $lua) { Remove-Item -LiteralPath $lua -Recurse -Force }
+    # 从空的 lua 文件夹开始，只带上自制载具
+    New-Item -ItemType Directory $lua | Out-Null
+    if (Test-Path -LiteralPath "$source\lua\vphys_vehicles.lua") { Copy-Item -LiteralPath "$source\lua\vphys_vehicles.lua" $lua }
     $options = @{ GameDir = $GameDir; Module = $lab }
     if ($BinDir) { $options.BinDir = $BinDir }
     & "$root\tools\install.ps1" @options | Out-Null
 
     $site = $sites[$Battle]
     $template = if ($site) { $site.name } else { 'mst_lead_charge' }
-    $case = @("return {", "    scenario = `"$Scenario`",", "    seconds = $Seconds,", "    templates = { `"$template`" },", "    party_template = 6,")
+    $case = @("return {", "    scenario = `"$Scenario`",", "    outfit = { $($Outfit -join ', ') },", "    scene = $Scene, hour = $Hour,", "    seconds = $Seconds,", "    templates = { `"$template`" },", "    party_template = 6,")
     if ($Module -eq 'Native') { $case += '    own = { { 44, 10 }, { 37, 10 } },', '    enemies = { { 37, 16 }, { 68, 8 } },' }
     if ($site) {
         $case += "    site = { template = $($site.template), party = $($site.party), scene_slot = $($site.slot), battle_menu = 44, blocked_menus = { 61, 88, 108 },"
@@ -84,7 +93,7 @@ function Install-Lab {
     }
     Copy-Item "$here\driver.lua" "$lua\e2e_driver.lua"
     Copy-Item $(if ($ScenarioFile) { $ScenarioFile } else { "$here\scenarios\$Scenario.lua" }) "$lua\e2e_scenario.lua"
-    # 驱动脚本用到的引擎操作比游戏脚本多，操作号表另外给一份完整的
+    # 驱动脚本用到的引擎操作比游戏脚本多，操作码表另外给一份完整的
     Copy-Item "$here\header_operations.py" "$lua\msfiles\header_operations.py" -Force
 
     $config = [IO.File]::ReadAllText("$lua\vphys_config.lua")
@@ -100,13 +109,20 @@ function Read-Shared([string] $Path) {
 }
 function Read-Log { if (Test-Path -LiteralPath $log) { Read-Shared $log } else { '' } }
 
-function Wait-Log([string] $Pattern, [int] $Timeout) {
+# $Stall 大于 0 时，日志这么多秒没有新内容就算游戏停住。战斗中每 10 秒至少有一行统计。
+function Wait-Log([string] $Pattern, [int] $Timeout, [int] $Stall = 0) {
     $until = (Get-Date).AddSeconds($Timeout)
+    $size = -1; $grown = Get-Date
     while ((Get-Date) -lt $until) {
         $text = Read-Log
         if ($text -match $Pattern) { return $true }
         if ($text -match 'E2E ERROR|vphys unavailable') { throw "脚本报错，见 $log" }
         if ($game.HasExited) { throw "游戏退出了，代码 $($game.ExitCode)" }
+        if ($text.Length -ne $size) { $size = $text.Length; $grown = Get-Date }
+        elseif ($Stall -gt 0 -and ((Get-Date) - $grown).TotalSeconds -gt $Stall) {
+            $game.Refresh()
+            throw "日志 $Stall 秒没有新内容。窗口有响应：$($game.Responding)，在最前面：$(Test-GameFront $game)"
+        }
         Start-Sleep -Milliseconds 500
     }
     return $false
@@ -130,6 +146,28 @@ function Enter-Battle {
     if (-not (Wait-Log 'E2E scenario' 60)) { throw '没有进入战斗' }
 }
 
+# 场景 keys 用真实的键盘输入驾驶，走玩家自己的操作路径。扫描码：V 0x2f，W 0x11，D 0x20，空格 0x39。
+function Send-DriverKeys {
+    if (-not (Wait-Log 'E2E KEYS ready' 20)) { throw '场景 keys 没有就绪' }
+    Set-GameFront $game
+    Send-GameKey $game 0x2f 120; Start-Sleep 1
+    Set-GameKey $game 0x11 $true; Start-Sleep 3
+    Set-GameKey $game 0x20 $true; Start-Sleep 2
+    Set-GameKey $game 0x20 $false; Set-GameKey $game 0x11 $false
+    Send-GameKey $game 0x39 2500
+    Send-GameKey $game 0x2f 120; Start-Sleep 1
+    Send-GameKey $game 0x11 1500
+}
+
+# 场景 custom 让玩家正对货车走两次，每次按住 W 5 秒。
+function Send-WalkKeys {
+    foreach ($n in 1, 2) {
+        if (-not (Wait-Log "E2E CUSTOM walk $n" 30)) { throw "场景 custom 没有开始第 $n 次行走" }
+        Set-GameFront $game
+        Send-GameKey $game 0x11 5000
+    }
+}
+
 $game = $null
 $status = 2
 # 测试用仓库里的物理参数，结束后放回用户自己的
@@ -137,7 +175,8 @@ $ini = Join-Path $GameDir 'vphys.ini'
 $saved = if (Test-Path -LiteralPath $ini) { [IO.File]::ReadAllBytes($ini) }
 try {
     Install-Lab
-    $physics = [IO.File]::ReadAllText("$root\config\vphys.ini")
+    # 带自制载具的模组，参数在用户自己的 vphys.ini 里
+    $physics = [IO.File]::ReadAllText($(if ($saved -and (Test-Path -LiteralPath "$lua\vphys_vehicles.lua")) { $ini } else { "$root\config\vphys.ini" }))
     if ($Scenario -eq 'models') { $physics += "`n" + [IO.File]::ReadAllText("$root\config\models.ini") }
     [IO.File]::WriteAllText($ini, $physics)
     $settings = Join-Path ([IO.Path]::GetTempPath()) 'vphys_e2e'
@@ -145,7 +184,9 @@ try {
     [IO.File]::WriteAllText("$settings\rgl_config.ini", "[General]`r`nbFirstRun=false`r`n")
     $game = Start-Process $exe -WorkingDirectory $GameDir -PassThru -ArgumentList "--module $lab --no-intro --config-path `"$settings\\`""
     Enter-Battle
-    if (Wait-Log 'SELFTEST done: \d+ passed|E2E RESULT \d+ passed' $(if ($Scenario -eq 'models') { 900 } else { $Seconds + 120 })) {
+    if ($Scenario -eq 'keys' -and -not $ScenarioFile) { Send-DriverKeys }
+    if ($Scenario -eq 'custom' -and -not $ScenarioFile) { Send-WalkKeys }
+    if (Wait-Log 'SELFTEST done: \d+ passed|E2E RESULT \d+ passed' $(if ($Scenario -eq 'models') { 900 } else { $Seconds + 120 }) 60) {
         $result = [regex]::Match((Read-Log), '(?:SELFTEST done:|E2E RESULT) (\d+) passed, (\d+) failed')
         $status = if ([int] $result.Groups[1].Value -gt 0 -and $result.Groups[2].Value -eq '0') { 0 } else { 1 }
     }
@@ -154,6 +195,12 @@ catch { Write-Warning $_.Exception.Message }
 finally {
     if ($game -and -not $game.HasExited) { Stop-Process -Id $game.Id -Force; $game.WaitForExit() }
     if ($saved) { [IO.File]::WriteAllBytes($ini, $saved) }
+    # 下一次运行会重建测试模组，完整日志另存一份
+    if (Test-Path -LiteralPath $log) {
+        $kept = Join-Path ([IO.Path]::GetTempPath()) "vphys_e2e\$Module-$Arch-$Battle-$Scenario.log"
+        Copy-Item -LiteralPath $log $kept -Force
+        Write-Host "完整日志：$kept"
+    }
     (Read-Log) -split "`r?`n" | Where-Object { $_ -match 'SELFTEST|E2E|vphys ready|vehicles registered|ERROR' } | ForEach-Object { Write-Host $_ }
 }
 Write-Host ('{0}：{1} {2} {3} {4}' -f @('通过', '失败', '没有跑完')[$status], $Module, $Arch, $Battle, $Scenario)
