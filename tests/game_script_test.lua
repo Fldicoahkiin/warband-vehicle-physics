@@ -25,7 +25,7 @@ function pos_methods.rotZ(self, degrees)
 end
 function pos_methods.rotX() end
 
-local engine = { props = {}, ms = 0, keys = {}, sounds = {}, writes = 0, invalid_writes = 0, multiplier = 100, multiplayer = false, player = 7, triggers = {}, next_prop = 100, bursts = {}, camera_mode = 0, agents = {}, damage = {}, animations = {} }
+local engine = { props = {}, ms = 0, keys = {}, walk_speed = 100, sounds = {}, writes = 0, invalid_writes = 0, multiplier = 100, multiplayer = false, player = 7, triggers = {}, next_prop = 100, bursts = {}, camera_mode = 0, agents = {}, damage = {}, animations = {} }
 local registers = {}
 game = {
     const = { spr_cart = 453, snd_hit_wood_wood = 1, snd_shield_broken = 2, snd_body_fall_big = 3,
@@ -93,6 +93,8 @@ function game.spawn_scene_prop()
 end
 function game.propInstI() local done = false; return function() if not done and engine.placed then done = true; return engine.placed end end end
 function game.key_is_down(key) return engine.keys[key] == true, 0 end
+function game.agent_get_speed_modifier() return engine.walk_speed, 0 end
+function game.agent_set_speed_modifier(agent, percent) if agent == engine.player then engine.walk_speed = percent end end
 function game.play_sound_at_position(sound) engine.sounds[#engine.sounds + 1] = sound end
 function game.display_message(text) engine.message = text end
 function game.mission_cam_set_mode(mode) engine.camera_mode = mode end
@@ -124,8 +126,15 @@ function io.open(path, mode)
     return { read = function() return text end, lines = function() return text:gmatch("[^\r\n]+") end, close = function() end }
 end
 
+-- dofile 也按需替换，用来提供导出的 vphys_vehicles.lua
+local load_file = dofile
+function dofile(path)
+    if module_files[path] then return assert(loadstring(module_files[path]))() end
+    return load_file(path)
+end
+
 -- 每次都当作新启动的游戏
-local function load_glue()
+local function load_game()
     package.loaded.vphys_game = nil
     return dofile("vphys_game.lua")
 end
@@ -133,7 +142,7 @@ end
 print("[prop flags]")
 local function message_with(files)
     module_files, engine.message = files, nil
-    load_glue().attach()
+    load_game().attach()
     engine.triggers[-20]()
     return tostring(engine.message)
 end
@@ -141,28 +150,28 @@ local plain, flagged = "spr_barrel 0 0 barrel bo_barrel 0\r\nspr_cart 0 0 cart b
 local text = message_with { ["../scene_props.txt"] = plain }
 expect(text:find("spr_cart") and not text:find("spr_barrel"), "warns about a vehicle prop without sokf_moveable", text)
 text = message_with { ["../scene_props.txt"] = flagged }
-expect(text == "nil", "accepts a flagged prop", text)
+expect(not text:find("pass through"), "accepts a flagged prop", text)
 text = message_with { ["../scene_props.txt"] = plain, ["../module.ini"] = "a = 1\r\ndisable_moveable_flag_optimization = 1\r\n" }
-expect(text == "nil", "accepts the module-wide setting", text)
+expect(not text:find("pass through"), "accepts the module-wide setting", text)
 text = message_with { ["../scene_props.txt"] = plain, ["../module.ini"] = "disable_moveable_flag_optimization = 0\r\n" }
 expect(text:find("spr_cart"), "warns when the module-wide setting is off", text)
 module_files = {}
 
-local glue = load_glue()
-glue.attach()
-expect(dofile("vphys_game.lua").attach() == glue, "a second attach returns the first instance", "")
+local game_script = load_game()
+game_script.attach()
+expect(dofile("vphys_game.lua").attach() == game_script, "a second attach returns the first instance", "")
 
 print("[start]")
 engine.placed = 12
 begin_mission()
-expect(#glue.vehicles() == 3, "registers the placed prop and two demo carts", #glue.vehicles())
+expect(#game_script.vehicles() == 3, "registers the placed prop and two demo carts", #game_script.vehicles())
 expect(engine.multiplier == 100, "restores the module's fixed point multiplier", engine.multiplier)
-local stats = glue.native.stats()
+local stats = game_script.native.stats()
 expect(stats.statics == 1, "merges the wall into one static box", stats.statics)
 
 print("[settle]")
 frames(4)
-local cart = glue.vehicles()[1]
+local cart = game_script.vehicles()[1]
 expect(math.abs(engine.props[cart.prop].o.z - 1.66) < 0.05, "prop rests on the ground", engine.props[cart.prop].o.z)
 local writes = engine.writes
 frames(1)
@@ -170,25 +179,33 @@ expect(engine.writes == writes, "sleeping vehicles are not written back", engine
 
 print("[pause]")
 local before = engine.props[cart.prop].o
-glue.control(cart.prop, 1, 0, 0)
+game_script.control(cart.prop, 1, 0, 0)
 for _ = 1, 100 do engine.triggers[0]() end
 expect(engine.props[cart.prop].o.y == before.y and engine.props[cart.prop].o.z == before.z, "nothing moves while the mission timer is stopped", engine.props[cart.prop].o.y)
 
 print("[drive]")
 frames(3)
 expect(engine.props[cart.prop].o.y < 45, "throttle moves the prop", engine.props[cart.prop].o.y)
-glue.control(cart.prop, 0 / 0, "x", nil)
+game_script.control(cart.prop, 0 / 0, "x", nil)
 expect(cart.throttle == 0 and cart.steer == 0 and cart.brake == 0, "invalid input becomes zero", cart.throttle)
 
 print("[keys]")
-local keys = dofile("vphys_config.lua").keys
+local config = dofile("vphys_config.lua")
+local keys, letters = config.keys, config.foot_keys
 engine.keys[keys.toggle] = true
 frames(0.1)
 engine.keys = { [keys.forward] = true }
 frames(2)
 local moved
-for _, vehicle in ipairs(glue.vehicles()) do if vehicle.throttle == 1 then moved = vehicle end end
+for _, vehicle in ipairs(game_script.vehicles()) do if vehicle.throttle == 1 then moved = vehicle end end
 expect(moved and moved ~= cart and moved.speed > 2, "nearest cart takes keyboard input", moved and moved.speed)
+expect(engine.walk_speed == 0, "the driver does not walk on the cart", engine.walk_speed)
+expect(engine.message and engine.message:find("steer"), "boarding shows the keys", engine.message)
+engine.keys = { [letters.backward] = true, [letters.right] = true }
+frames(0.1)
+expect(moved.throttle == -1 and moved.steer == 1, "W/A/S/D drive as well", moved.throttle)
+engine.keys = { [keys.forward] = true }
+frames(2)
 local rider, seat = engine.player_at, moved.pos.o
 expect(rider and math.abs(rider.x - seat.x) + math.abs(rider.y - seat.y) < 0.6 and rider.z > seat.z, "the player rides on the cart", rider and rider.z - seat.z)
 local behind = (engine.camera.o.x - seat.x) * moved.pos.rot.f.x + (engine.camera.o.y - seat.y) * moved.pos.rot.f.y
@@ -200,20 +217,21 @@ engine.keys[keys.toggle] = true
 frames(0.1)
 engine.keys = {}
 expect(engine.camera_mode == 0 and moved.throttle == 0 and math.abs(engine.player_at.x - moved.pos.o.x) > 1, "releasing puts the player beside the cart", engine.player_at.x - moved.pos.o.x)
+expect(engine.walk_speed == 100, "getting off restores the walking speed", engine.walk_speed)
 engine.player_at = nil
 
 print("[crash]")
 local events = {}
-glue.on_event(function(name, vehicle, other) events[#events + 1] = { name = name, vehicle = vehicle, other = other } end)
-local target, ram = glue.vehicles()[2], glue.vehicles()[3]
+game_script.on_event(function(name, vehicle, other) events[#events + 1] = { name = name, vehicle = vehicle, other = other } end)
+local target, ram = game_script.vehicles()[2], game_script.vehicles()[3]
 local at = game.pos.new()
 at:rotZ(90)
 at.o = vec(30, 60, 1.1)
-glue.teleport(target.prop, at)
+game_script.teleport(target.prop, at)
 at = game.pos.new()
 at:rotZ(180)
 at.o = vec(30, 50, 1.1)
-glue.teleport(ram.prop, at, 0, 13, 0)
+game_script.teleport(ram.prop, at, 0, 13, 0)
 engine.sounds = {}
 local spread = 0
 frames(3, function()
@@ -230,7 +248,7 @@ engine.player_at = vec(target.pos.o.x + 1, target.pos.o.y, 1)
 engine.keys = { [keys.toggle] = true, [keys.forward] = true }
 frames(0.1)
 expect(target.throttle == 0, "an overturned cart is not taken over", target.throttle)
-glue.drive(nil)
+game_script.drive(nil)
 engine.player_at = vec(target.pos.o.x + 1, target.pos.o.y, 1)
 engine.keys = { [keys.reset] = true }
 frames(0.1)
@@ -245,11 +263,11 @@ engine.player_at = nil
 print("[freeze]")
 engine.player_x = 330
 frames(1)
-expect(bit.band(cart.flags, glue.FLAG.frozen) ~= 0, "far vehicles freeze", cart.flags)
+expect(bit.band(cart.flags, game_script.FLAG.frozen) ~= 0, "far vehicles freeze", cart.flags)
 engine.props[cart.prop].o = vec(80, 70, 1.7)
 engine.player_x = 30
 frames(3)
-expect(bit.band(cart.flags, glue.FLAG.frozen) == 0 and math.abs(cart.pos.o.x - 80) < 0.1, "thawing realigns to a prop moved meanwhile", cart.pos.o.x)
+expect(bit.band(cart.flags, game_script.FLAG.frozen) == 0 and math.abs(cart.pos.o.x - 80) < 0.1, "thawing realigns to a prop moved meanwhile", cart.pos.o.x)
 
 print("[mounted]")
 engine.horse, engine.player_at = 9, vec(cart.pos.o.x + 5, cart.pos.o.y, 1)
@@ -259,6 +277,11 @@ frames(0.1)
 engine.keys = { [keys.forward] = true }
 frames(2)
 expect(cart.speed > 2 and engine.player_at == saddle, "a mounted player drives without leaving the saddle", cart.speed)
+engine.keys = { [letters.forward] = true }
+frames(0.1)
+expect(cart.throttle == 0 and engine.walk_speed == 100, "on horseback W/A/S/D stay with the horse", cart.throttle)
+engine.keys = { [keys.forward] = true }
+frames(0.1)
 engine.horse = nil
 frames(0.5)
 expect(cart.throttle == 1 and engine.player_at == saddle, "losing the horse does not move the player to the cart", engine.player_at.x - saddle.x)
@@ -270,7 +293,7 @@ expect(cart.throttle == 0 and engine.camera_mode == 0 and engine.player_at == sa
 engine.player_at = nil
 
 print("[driver]")
-glue.drive(cart.prop)
+game_script.drive(cart.prop)
 frames(0.2)
 expect(engine.camera_mode == 1, "a script can put the player on a cart", engine.camera_mode)
 engine.dead = true
@@ -281,13 +304,13 @@ frames(0.1)
 expect(engine.camera_mode == 0, "a dead player cannot take a cart", engine.camera_mode)
 engine.dead, engine.keys = false, {}
 frames(0.1)
-glue.drive(cart.prop)
+game_script.drive(cart.prop)
 frames(0.1)
-glue.stop()
-expect(engine.camera_mode == 0 and not glue.running(), "stopping mid-mission returns the camera", engine.camera_mode)
+game_script.stop()
+expect(engine.camera_mode == 0 and not game_script.running(), "stopping mid-mission returns the camera", engine.camera_mode)
 engine.player_at = nil
 begin_mission()
-cart, ram = glue.vehicles()[1], glue.vehicles()[3]
+cart, ram = game_script.vehicles()[1], game_script.vehicles()[3]
 
 print("[agents]")
 local function drive_into(agents, speed)
@@ -295,12 +318,12 @@ local function drive_into(agents, speed)
     local from = game.pos.new()
     from:rotZ(180)
     from.o = vec(30, 60, 1.1)
-    glue.teleport(ram.prop, from, 0, speed, 0)
-    glue.drive(ram.prop)
+    game_script.teleport(ram.prop, from, 0, speed, 0)
+    game_script.drive(ram.prop)
     frames(1)
     local hits = {}
     for _, hit in ipairs(engine.damage) do hits[hit.agent] = hit end
-    glue.drive(nil)
+    game_script.drive(nil)
     engine.agents, engine.player_at, engine.riding_listed = {}, nil, nil
     return hits, engine.animations
 end
@@ -315,7 +338,7 @@ expect(math.abs(enemy.x - 30) > 1.4 and enemy.y > 65, "people are pushed out of 
 hits = drive_into({ [20] = { x = 30, y = 64, human = true } }, 2)
 expect(not next(hits), "a slow cart hurts nobody", next(hits))
 engine.agents, engine.damage = { [20] = { x = ram.pos.o.x, y = ram.pos.o.y - 9, rider = 23 }, [23] = { x = 0, y = 0, human = true, horse = 20 } }, {}
-glue.control(ram.prop, 0, 0, 1)
+game_script.control(ram.prop, 0, 0, 1)
 frames(3)
 frames(1, function() engine.agents[20].y = math.min(engine.agents[20].y + 8 / 75, ram.pos.o.y - 3.55) end)
 expect(#engine.damage == 0, "charging a parked cart hurts nobody", #engine.damage)
@@ -325,13 +348,13 @@ print("[thrown]")
 local broadside = game.pos.new()
 broadside:rotZ(90)
 broadside.o = vec(30, 60, 1.1)
-target, ram = glue.vehicles()[2], glue.vehicles()[3]
-glue.teleport(target.prop, broadside)
-glue.drive(target.prop)
+target, ram = game_script.vehicles()[2], game_script.vehicles()[3]
+game_script.teleport(target.prop, broadside)
+game_script.drive(target.prop)
 local ramming = game.pos.new()
 ramming:rotZ(180)
 ramming.o = vec(30, 50, 1.1)
-glue.teleport(ram.prop, ramming, 0, 13, 0)
+game_script.teleport(ram.prop, ramming, 0, 13, 0)
 engine.agents, engine.damage, engine.riding_listed = {}, {}, true
 local landed, landed_from
 frames(3, function()
@@ -344,15 +367,15 @@ expect(#engine.damage == 0, "and is not run over by it", #engine.damage)
 engine.riding_listed, engine.player_at = nil, nil
 
 print("[old library]")
-local native_agents = glue.native.agents
-glue.native.agents = nil
+local native_agents = game_script.native.agents
+game_script.native.agents = nil
 begin_mission()
 engine.player_at = vec(30, 40, 1)
 frames(1)
-expect(glue.running(), "physics keeps running without vp_agents_test", glue.running())
-glue.native.agents, engine.player_at = native_agents, nil
+expect(game_script.running(), "physics keeps running without vp_agents_test", game_script.running())
+game_script.native.agents, engine.player_at = native_agents, nil
 begin_mission()
-cart, ram = glue.vehicles()[1], glue.vehicles()[3]
+cart, ram = game_script.vehicles()[1], game_script.vehicles()[3]
 
 print("[mixed]")
 game.const.spr_prison_cart, game.const.spr_winery_wine_cart_small_empty = 454, 455
@@ -360,28 +383,28 @@ local placed = engine.placed
 engine.placed = nil
 begin_mission()
 local by_type = {}
-for _, vehicle in ipairs(glue.vehicles()) do by_type[vehicle.type] = by_type[vehicle.type] or vehicle end
+for _, vehicle in ipairs(game_script.vehicles()) do by_type[vehicle.type] = by_type[vehicle.type] or vehicle end
 local big, small = by_type.prison_cart, by_type.handcart
-expect(#glue.vehicles() == 4 and big and small, "the demo adds a prison cart, a handcart and two carts", #glue.vehicles())
-glue.drive(big.prop)
+expect(#game_script.vehicles() == 4 and big and small, "the demo adds a prison cart, a handcart and two carts", #game_script.vehicles())
+game_script.drive(big.prop)
 frames(1)
 expect(math.abs(engine.player_at.z - big.pos.o.z - 3.15) < 0.05, "the driver uses the prison cart's own seat", engine.player_at.z - big.pos.o.z)
 local reach = math.sqrt((engine.camera.o.x - big.pos.o.x) ^ 2 + (engine.camera.o.y - big.pos.o.y) ^ 2)
 expect(math.abs(reach - 13) < 0.5, "and its own camera distance", reach)
-glue.drive(nil)
-for i, vehicle in ipairs(glue.vehicles()) do
+game_script.drive(nil)
+for i, vehicle in ipairs(game_script.vehicles()) do
     if vehicle ~= big and vehicle ~= small then
         local aside = game.pos.new()
         aside.o = vec(70 + i * 6, 80, 1.8)
-        glue.teleport(vehicle.prop, aside)
+        game_script.teleport(vehicle.prop, aside)
     end
 end
 local function meet(ram_vehicle, target_vehicle)
     local from, to = game.pos.new(), game.pos.new()
     from.o, to.o = vec(30, 40, 1.1), vec(30, 52, 1.1)
     to:rotZ(180)
-    glue.teleport(target_vehicle.prop, to)
-    glue.teleport(ram_vehicle.prop, from, 0, 10, 0)
+    game_script.teleport(target_vehicle.prop, to)
+    game_script.teleport(ram_vehicle.prop, from, 0, 10, 0)
     frames(3)
     return target_vehicle.pos.o.y - 52
 end
@@ -389,28 +412,28 @@ local shoved, stopped = meet(big, small), meet(small, big)
 expect(shoved > 5 and stopped < 0.3, "the heavy one shoves the light one and not the other way round", string.format("%.2f m, %.2f m", shoved, stopped))
 game.const.spr_prison_cart, game.const.spr_winery_wine_cart_small_empty, engine.player_at, engine.placed = nil, nil, nil, placed
 begin_mission()
-cart, ram = glue.vehicles()[1], glue.vehicles()[3]
+cart, ram = game_script.vehicles()[1], game_script.vehicles()[3]
 
 print("[lifecycle]")
-glue.control(ram.prop, 1, 0, 0)
+game_script.control(ram.prop, 1, 0, 0)
 frames(0.5)
 engine.props[ram.prop] = nil
 frames(2)
 expect(engine.invalid_writes == 0, "a removed prop is never written", engine.invalid_writes)
-expect(#glue.vehicles() == 2, "removed prop is unregistered", #glue.vehicles())
+expect(#game_script.vehicles() == 2, "removed prop is unregistered", #game_script.vehicles())
 for _ = 1, 20 do begin_mission(); frames(0.2) end
-stats = glue.native.stats()
+stats = game_script.native.stats()
 expect(stats.vehicles == 3 and stats.bodies == 9, "20 restarts leave no extra bodies", stats.bodies)
 engine.multiplayer = true
 begin_mission()
-expect(not glue.running(), "refuses multiplayer missions", glue.running())
+expect(not game_script.running(), "refuses multiplayer missions", game_script.running())
 engine.multiplayer, engine.player = false, -1
 begin_mission()
-expect(not glue.running(), "refuses missions without a player", glue.running())
+expect(not game_script.running(), "refuses missions without a player", game_script.running())
 engine.player = 7
 begin_mission()
 engine.triggers[-19]()
-expect(not glue.running() and glue.native.stats() == nil, "mission restart releases the world", glue.running())
+expect(not game_script.running() and game_script.native.stats() == nil, "mission restart releases the world", game_script.running())
 
 print(failures == 0 and "OK" or "FAILED: " .. failures)
 os.exit(failures == 0 and 0 or 1)

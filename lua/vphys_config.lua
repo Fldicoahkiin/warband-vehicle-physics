@@ -25,8 +25,8 @@ return {
         clear_radius = 4.5,    -- m，载具周围不提取障碍，避免把载具自身当成障碍，应大于原点到车身最远处的距离
     },
 
-    keys = {                   -- DirectInput 扫描码
-        toggle = 0x4e,         -- 小键盘 +   接管或放开最近的载具
+    keys = {                   -- DirectInput 扫描码，任何时候都有效
+        toggle = 0x4e,         -- 小键盘 +   登上最近的载具，再按一次下车
         forward = 0x48,        -- 小键盘 8
         backward = 0x50,       -- 小键盘 2
         left = 0x4b,           -- 小键盘 4
@@ -34,6 +34,17 @@ return {
         brake = 0x4c,          -- 小键盘 5
         reset = 0x52,          -- 小键盘 0   扶正正在驾驶的载具，没有驾驶时扶正最近的
     },
+    foot_keys = {              -- 另一组按键。骑马时无效，因为 W/A/S/D 还控制着马。V、B 在战团默认键位里没有占用
+        toggle = 0x2f,         -- V
+        forward = 0x11,        -- W
+        backward = 0x1f,       -- S
+        left = 0x1e,           -- A
+        right = 0x20,          -- D
+        brake = 0x39,          -- 空格
+        reset = 0x30,          -- B
+    },
+    start_hint = "vphys: press V next to a vehicle to drive it",            -- 进入战场时显示；nil 关闭
+    hint = "W/S drive, A/D steer, Space brake, B set upright, V get off",  -- 上车时显示，改了 foot_keys 要一起改；nil 关闭
     take_distance = 12.0,      -- m，可接管的最大距离
 
     sounds = {

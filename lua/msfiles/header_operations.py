@@ -1,4 +1,4 @@
-# 游戏脚本用到的模块系统操作号。模组已有自己的 header_operations.py 时用模组的，不用这一份。
+# 游戏脚本用到的模块系统操作码。模组已有自己的 header_operations.py 时用模组的，不用这一份。
 
 try_for_agents = 12
 try_for_prop_instances = 16
@@ -19,6 +19,8 @@ agent_get_horse = 1714
 agent_get_rider = 1715
 agent_deliver_damage_to_agent = 1722
 agent_set_animation = 1740
+agent_get_speed_modifier = 2067
+agent_set_speed_modifier = 2093
 get_scene_boundaries = 1799
 prop_instance_is_valid = 1838
 prop_instance_get_position = 1850
@@ -34,6 +36,7 @@ store_mission_timer_a_msec = 2365
 lhs_operations = [
 	agent_get_horse,
 	agent_get_rider,
+	agent_get_speed_modifier,
 	get_player_agent_no,
 	position_get_distance_to_terrain,
 	position_get_x,

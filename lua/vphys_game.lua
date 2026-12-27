@@ -210,20 +210,28 @@ function M.drive(prop)
         game.agent_set_position(world.player, at)
     end
     world.driven, world.camera = vehicle, nil
-    world.aboard = vehicle ~= nil and can_ride()
+    -- 移动键同时控制人物。站在车上时把人物的移动速度设为 0，否则会在车上原地跑步。
+    if world.aboard then
+        game.agent_set_speed_modifier(world.player, world.walk_speed)
+    end
+    world.aboard = vehicle and can_ride() or false
+    if world.aboard then
+        world.walk_speed = game.agent_get_speed_modifier(0, world.player)
+        game.agent_set_speed_modifier(world.player, 0)
+    end
     if cfg.drive.camera then game.mission_cam_set_mode(vehicle and 1 or 0, 0, 0) end
 end
 
 function M.vehicles() return world and world.list or {} end
 function M.running() return world ~= nil end
 
--- callback(name, vehicle, other, event)；other 为 nil 时对方是地形、固定物体，或编号为 event.agent 的人马。
+-- callback(name, vehicle, other, event)；other 为 nil 时对方是地形、静态物体，或编号为 event.agent 的人马。
 function M.on_event(callback) listeners[#listeners + 1] = callback end
 
 ---------------------------------------------------------------- 场景几何
 
 -- 用两个查询区分地形与建筑：distance_to_terrain 只看地形，set_z_to_ground_level 还包含 prop。
--- 高度场只用地形；两者之差超过阈值的格子合并成固定碰撞盒。
+-- 高度场只用地形；两者之差超过阈值的格子合并成静态碰撞盒。
 local function scan_scene(props)
     local settings = cfg.terrain
     local probe = game.pos.new()
@@ -346,7 +354,7 @@ local function start()
     local player = game.get_player_agent_no(0)
     if not check("init", native.init(mode, player or -1)) then return end
 
-    -- 先收集场景里已有的载具 prop，再采样场景，最后生成演示载具，避免把载具扫进固定物体。
+    -- 先收集场景里已有的载具 prop，再采样场景，最后生成演示载具，避免把载具扫进静态物体。
     local found = {}
     for name, type_name in pairs(cfg.vehicles) do
         local kind = game.const[name]
@@ -393,6 +401,7 @@ local function start()
     end
     for _, item in ipairs(found) do M.register(item.prop, item.type) end
     log(#world.list, "vehicles registered, player agent", player)
+    if #world.list > 0 and cfg.start_hint then game.display_message(cfg.start_hint) end
     if #unmoveable > 0 then
         game.display_message("vphys: players and horses pass through " .. table.concat(unmoveable, ", ") .. ", see vphys.log", 0xFFAA55)
     end
@@ -414,15 +423,21 @@ local function nearest(upright)
 end
 
 local function read_keys()
-    local keys = cfg.keys
-    local down = game.key_is_down
-    local toggle, reset = down(keys.toggle), down(keys.reset)
+    -- 站在车上时玩家不能走动，字母键才能放心交给载具；骑马遥控时它们仍归马。
+    local on_foot = can_ride()
+    local function down(action, letters)
+        local key = letters and cfg.foot_keys and cfg.foot_keys[action]
+        return (game.key_is_down(cfg.keys[action])) or key and (game.key_is_down(key)) or false
+    end
+    local toggle, reset = down("toggle", on_foot), down("reset", on_foot)
     if toggle and not world.toggle_down then
         local leaving = world.driven or not game.agent_is_alive(world.player)
         local vehicle = not leaving and nearest(true)
         M.drive(vehicle and vehicle.prop)
         if not leaving and not vehicle then
             game.display_message(string.format("vphys: no upright vehicle within %.0f m", cfg.take_distance))
+        elseif world.aboard and cfg.hint then
+            game.display_message(cfg.hint)
         end
     end
     if reset and not world.reset_down then
@@ -431,12 +446,12 @@ local function read_keys()
     end
     world.toggle_down, world.reset_down = toggle, reset
 
-    local vehicle = world.driven
+    local vehicle, letters = world.driven, world.aboard and on_foot
     if not vehicle then return end
     M.control(vehicle.prop,
-        (down(keys.forward) and 1 or 0) - (down(keys.backward) and 1 or 0),
-        (down(keys.right) and 1 or 0) - (down(keys.left) and 1 or 0),
-        down(keys.brake) and 1 or 0)
+        (down("forward", letters) and 1 or 0) - (down("backward", letters) and 1 or 0),
+        (down("right", letters) and 1 or 0) - (down("left", letters) and 1 or 0),
+        down("brake", letters) and 1 or 0)
 end
 
 local function write_back(vehicle)
