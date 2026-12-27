@@ -52,3 +52,30 @@
 | 两种 Lua 调用方式 | `bridge/lua_bridge.cpp`（使用中）、`lua/vphys_ffi.lua`（备选） | [V3](verification.md#v3)、[V6](verification.md#v6) |
 | 创建与清理 | [设计 §6.2](design.md#生命周期) | `soak`、`game_script_test` |
 | 性能与长时间运行 | [里程碑与验收数值](milestones.md) | `budget`、`soak`；实战测试 `soak` |
+
+<a id="风险"></a>
+## 风险
+
+| 风险 | 规避与参数 | 证据 |
+|---|---|---|
+| 32 位地址空间；不假设 LAA；位数匹配 | [内存与位数](risks.md#32-位内存) | [V1](verification.md#v1)；`abi`；32 位 30 分钟[长时间运行](milestones.md#长时间运行) |
+| 多载具的 CPU 开销：休眠、冻结、降频、简化碰撞形状 | [很多载具同时活动](risks.md#多载具) | `budget`、`freeze`；[性能](milestones.md#性能)；[V22](verification.md#v22)、[V49](verification.md#v49) |
+| 朝向跳变：四元数双覆盖、欧拉角回绕、引擎动画干预 | [车体朝向突然跳变](risks.md#姿态跳变) | `internal`；自检「M4 write-back」；[V13](verification.md#v13) |
+| 高速穿透 | [高速穿透](risks.md#高速穿透) | `statics`：40 m/s 撞 0.5 m 厚的墙；[V49](verification.md#v49) |
+| 数值发散 | [模拟失稳](risks.md#数值发散) | `random_ops`、`mass`、`soak`；长时间运行回退 0 次 |
+| 内存偏移随版本漂移 | 不使用偏移；[备用方案](design.md#备用写回方案)要求版本表、机器码核对与降级 | [V29](verification.md#v29)、[V52](verification.md#v52) |
+
+<a id="验收"></a>
+## 量化验收
+
+目标与实测都在[里程碑与验收数值](milestones.md#性能)，由发布的 DLL 测得，两种位数全部达标：
+
+| 指标 | 怎样重测 |
+|---|---|
+| 每帧 CPU 时间 | `budget` |
+| 静止抖动、行驶高度波动 | `settle`、`drive` |
+| 事件延迟 | `crash` |
+| 撞翻的速度 | `rollover`、`native_cart` |
+| 30 分钟无 NaN、刚体数与事件缓冲稳定 | `soak`；游戏内实战测试 `soak` |
+
+还没有核实的项目、影响与替代路径见[待核实](verification.md#待核实)。
