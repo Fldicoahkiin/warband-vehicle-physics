@@ -1,4 +1,4 @@
--- config/models.ini 里每个模型的不开游戏的测试：倾斜落下后停稳、被全速的囚车撞上后移动，有轮的还要能开走。
+-- 逐个测试一份 ini 里的模型，不开游戏：倾斜落下后停稳、被全速的囚车撞上后移动，有轮的还要能开走。
 -- 在 lua/ 目录运行：luajit ../tests/models_test.lua <vphys 库> <vphys.ini> <models.ini>
 VPHYS_LIBRARY = arg[1]
 local function read(path) local f = assert(io.open(path, "rb")) local s = f:read("*a") f:close() return s end
@@ -29,7 +29,7 @@ local failed, count = 0, 0
 for kind in models:gmatch("%[vehicle%.([%w_]+)%]") do
     count = count + 1
     local section = models:match("%[vehicle%." .. kind .. "%]\n(.-)\n\n") or ""
-    local wheeled = section:find("sphere", 1, true) ~= nil
+    local wheeled = section:find("sphere", 1, true) ~= nil and not section:find("engine_accel = 0\n", 1, true)
     local ok, why = pcall(function()
         assert(V.init(1, 1))
         assert(V.terrain(-100, -100, SIZE, N, N, flat))

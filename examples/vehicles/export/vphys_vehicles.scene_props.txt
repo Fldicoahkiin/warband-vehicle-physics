@@ -1,0 +1,7 @@
+spr_vphys_crate 65536 0 vphys_crate bo_vphys_crate 0
+spr_vphys_flatbed 65536 0 vphys_flatbed bo_vphys_flatbed 0
+spr_vphys_log 65536 0 vphys_log bo_vphys_log 0
+spr_vphys_ram 65536 0 vphys_ram bo_vphys_ram 0
+spr_vphys_tower 65536 0 vphys_tower bo_vphys_tower 0
+spr_vphys_wagon 65536 0 vphys_wagon bo_vphys_wagon 0
+spr_vphys_wedge 65536 0 vphys_wedge bo_vphys_wedge 0

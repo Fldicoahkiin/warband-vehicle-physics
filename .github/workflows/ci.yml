@@ -31,9 +31,12 @@ jobs:
       - run: cmake --preset host
       - run: cmake --build --preset host
       - run: ctest --preset host -E "^(budget|soak)$"
-      - name: Glue layer
+      - name: Game scripts
         working-directory: lua
         run: luajit ../tests/game_script_test.lua ../build/host/vphys_x64.so ../config/vphys.ini
       - name: Models
         working-directory: lua
         run: luajit ../tests/models_test.lua ../build/host/vphys_x64.so ../config/vphys.ini ../config/models.ini
+      - name: Example vehicles
+        working-directory: lua
+        run: luajit ../tests/models_test.lua ../build/host/vphys_x64.so ../config/vphys.ini ../examples/vehicles/export/vphys_vehicles.ini

@@ -70,7 +70,13 @@ function game.agent_is_ally(agent) return engine.agents[agent].ally == true, 0 e
 function game.agent_deliver_damage_to_agent(by, agent, damage)
     engine.damage[#engine.damage + 1] = { by = by, agent = agent, damage = damage }
 end
-function game.agent_set_animation(agent, animation) engine.animations[agent] = animation end
+-- 与引擎一致：站立动作优先级为 0，换不掉正在播放的座位动作
+function game.agent_set_animation(agent, animation)
+    if engine.animations[agent] == game.const.anim_sit and animation == game.const.anim_stand_unarmed then return end
+    engine.animations[agent] = animation
+end
+function game.agent_cancel_current_animation(agent) engine.animations[agent] = nil end
+function game.agent_get_animation(_, agent) return engine.animations[agent] or 0, 0 end
 function game.agentsI(pos, radius)
     local found, i = {}, 0
     for id, a in pairs(engine.agents) do
@@ -434,6 +440,28 @@ engine.player = 7
 begin_mission()
 engine.triggers[-19]()
 expect(not game_script.running() and game_script.native.stats() == nil, "mission restart releases the world", game_script.running())
+
+print("[custom vehicles]")
+module_files = { ["vphys_vehicles.lua"] = [[return {
+    vehicles = { spr_cart = "wagon" },
+    drive = { wagon = { seat = { 0, 1.6, 0.8 }, animation = "anim_sit", distance = 5 } },
+    demo = { props = { "spr_cart" }, count = 1 },
+}]] }
+game.const.anim_sit, game.const.anim_stand_unarmed = 551, 7
+engine.placed, engine.player_at, engine.animations = nil, nil, {}
+game_script = load_game()
+game_script.attach()
+begin_mission()
+local wagon = game_script.vehicles()[1]
+expect(#game_script.vehicles() == 1 and wagon.type == "wagon", "exported vehicles join the config", #game_script.vehicles())
+game_script.drive(wagon.prop)
+frames(1)
+expect(engine.animations[engine.player] == 551, "the driver takes the pose of the seat", engine.animations[engine.player])
+engine.animations[engine.player] = 7
+frames(0.1)
+expect(engine.animations[engine.player] == 551, "the pose is set again when the engine replaces it", engine.animations[engine.player])
+game_script.drive(nil)
+expect(engine.animations[engine.player] == 7, "getting off stands the player up", engine.animations[engine.player])
 
 print(failures == 0 and "OK" or "FAILED: " .. failures)
 os.exit(failures == 0 and 0 or 1)

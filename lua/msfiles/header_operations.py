@@ -19,6 +19,7 @@ agent_get_horse = 1714
 agent_get_rider = 1715
 agent_deliver_damage_to_agent = 1722
 agent_set_animation = 1740
+agent_get_animation = 1768
 agent_get_speed_modifier = 2067
 agent_set_speed_modifier = 2093
 get_scene_boundaries = 1799
@@ -32,8 +33,10 @@ mission_cam_set_mode = 2001
 mission_cam_set_position = 2011
 set_fixed_point_multiplier = 2124
 store_mission_timer_a_msec = 2365
+agent_cancel_current_animation = 3322
 
 lhs_operations = [
+	agent_get_animation,
 	agent_get_horse,
 	agent_get_rider,
 	agent_get_speed_modifier,

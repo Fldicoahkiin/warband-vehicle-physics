@@ -1,0 +1,7 @@
+  ("vphys_crate", sokf_moveable, "vphys_crate", "bo_vphys_crate", []),
+  ("vphys_flatbed", sokf_moveable, "vphys_flatbed", "bo_vphys_flatbed", []),
+  ("vphys_log", sokf_moveable, "vphys_log", "bo_vphys_log", []),
+  ("vphys_ram", sokf_moveable, "vphys_ram", "bo_vphys_ram", []),
+  ("vphys_tower", sokf_moveable, "vphys_tower", "bo_vphys_tower", []),
+  ("vphys_wagon", sokf_moveable, "vphys_wagon", "bo_vphys_wagon", []),
+  ("vphys_wedge", sokf_moveable, "vphys_wedge", "bo_vphys_wedge", []),

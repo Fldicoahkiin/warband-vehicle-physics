@@ -1,2 +1,5 @@
 *.cmd text eol=crlf
 *.ps1 -text
+# 战团的文本文件按原样保存，不转换换行
+*.actions.txt -text
+*.scene_props.txt -text

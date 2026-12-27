@@ -62,7 +62,8 @@ return {
         distance = 9.0,        -- m，镜头到车的水平距离
         height = 4.0,          -- m，镜头高出车的高度
         ride = true,           -- 玩家站到车上随车移动，倾覆时落地并放开载具
-        seat = { 0, 0.3, 0.45 }, -- m，站立点在 prop 局部坐标中的位置
+        seat = { 0, 0.3, 0.45 }, -- m，站立点在 prop 局部坐标中的位置，坐姿时是双脚的位置
+        animation = nil,       -- 驾驶时的动作名，例如 "anim_vphys_sit"；nil 为站立
         vehicles = {           -- 按载具类型覆盖上面的值，没写的沿用
             prison_cart = { distance = 13.0, height = 6.0, seat = { 0, -0.6, 3.15 } },
             handcart = { distance = 7.5, height = 3.2, seat = { 0.05, -0.1, 0.42 } },

@@ -5,6 +5,17 @@
 
 local cfg = dofile("vphys_config.lua")
 
+-- 自制载具由 tools/blender_export.py 导出成 vphys_vehicles.lua，放在同一文件夹就会并入设置。
+local extra = io.open("vphys_vehicles.lua")
+if extra then
+    extra:close()
+    extra = dofile("vphys_vehicles.lua")
+    cfg.drive.vehicles = cfg.drive.vehicles or {}
+    for prop, kind in pairs(extra.vehicles or {}) do cfg.vehicles[prop] = kind end
+    for kind, settings in pairs(extra.drive or {}) do cfg.drive.vehicles[kind] = settings end
+    cfg.demo = extra.demo or cfg.demo
+end
+
 local M = {}
 
 local MODE_SINGLEPLAYER, MODE_MULTIPLAYER = 1, 2
@@ -213,7 +224,14 @@ function M.drive(prop)
     -- 移动键同时控制人物。站在车上时把人物的移动速度设为 0，否则会在车上原地跑步。
     if world.aboard then
         game.agent_set_speed_modifier(world.player, world.walk_speed)
+        -- 座位动作的优先级比站立高，不先取消就要等它播完一轮才会站起来。
+        -- 这是 WSE2 增加的操作，模组自己的 header_operations.py 里可能没有。
+        if world.pose and game.agent_is_alive(world.player) then
+            pcall(game.agent_cancel_current_animation, world.player, 0)
+            game.agent_set_animation(world.player, game.const.anim_stand_unarmed)
+        end
     end
+    world.pose = nil
     world.aboard = vehicle and can_ride() or false
     if world.aboard then
         world.walk_speed = game.agent_get_speed_modifier(0, world.player)
@@ -509,6 +527,11 @@ local function ride(vehicle)
     at.o.y = o.y + s.y * side + f.y * ahead + u.y * seat[3]
     at.o.z = o.z + s.z * side + f.z * ahead + u.z * seat[3]
     game.agent_set_position(world.player, at)
+    -- 引擎会在玩家换武器、受击之后切回站立动作，发现变了就重新设一次。
+    local animation = drive_setting(vehicle, "animation")
+    local pose = animation and game.const[animation]
+    world.pose = pose
+    if pose and game.agent_get_animation(0, world.player, 0) ~= pose then game.agent_set_animation(world.player, pose) end
 end
 
 local function drive_view(dt)
