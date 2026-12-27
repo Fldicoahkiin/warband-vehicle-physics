@@ -63,7 +63,7 @@
 | 朝向跳变：四元数双覆盖、欧拉角回绕、引擎动画干预 | [车体朝向突然跳变](risks.md#姿态跳变) | `internal`；自检「M4 write-back」；[V13](verification.md#v13) |
 | 高速穿透 | [高速穿透](risks.md#高速穿透) | `statics`：40 m/s 撞 0.5 m 厚的墙；[V49](verification.md#v49) |
 | 数值发散 | [模拟失稳](risks.md#数值发散) | `random_ops`、`mass`、`soak`；长时间运行回退 0 次 |
-| 内存偏移随版本漂移 | 不使用偏移；[备用方案](design.md#备用写回方案)要求版本表、机器码核对与降级 | [V29](verification.md#v29)、[V52](verification.md#v52) |
+| 内存偏移随版本漂移 | 不使用偏移；[备用方案](design.md#备用写回方案)要求版本表、机器码核对与降级 | [V29](verification.md#v29)、[V52](verification.md#v52)、[V60](verification.md#v60) |
 
 <a id="验收"></a>
 ## 量化验收
@@ -78,4 +78,4 @@
 | 撞翻的速度 | `rollover`、`native_cart` |
 | 30 分钟无 NaN、刚体数与事件缓冲稳定 | `soak`；游戏内实战测试 `soak` |
 
-还没有核实的项目、影响与替代路径见[待核实](verification.md#待核实)。
+引擎能力的核实结果见[环境核实表](verification.md)，目前没有待核实的项目。
