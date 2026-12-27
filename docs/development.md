@@ -3,109 +3,125 @@
 <a id="构建"></a>
 ## 构建
 
-需要 Visual Studio 2022（含 C++ 桌面开发）和 CMake 3.20 以上。Bullet 3.25 的刚体部分源码在 `third_party/bullet3`，静态编入 DLL，不用另外下载。
+只使用、不改代码时不需要构建，`dist/` 里有编译好的 DLL。
+
+**Windows**：Visual Studio 2022（含「使用 C++ 的桌面开发」）和 CMake 3.20 以上。Bullet 的源码在 `third_party/bullet3`，不用另外下载。
 
 ```powershell
-cmake --preset win-x86
-```
-```powershell
-cmake --build --preset win-x86
-```
-```powershell
-ctest --preset win-x86
+cmake --preset win-x64; cmake --build --preset win-x64; ctest --preset win-x64
 ```
 
-x64 把三处 `win-x86` 换成 `win-x64`。两套输出分别在 `build\x86\Release` 与 `build\x64\Release`；
+32 位把三处 `win-x64` 换成 `win-x86`。输出在 `build\x64\Release` 与 `build\x86\Release`。工具链的位数与预设不符时，配置阶段就会报错。
 
-安装脚本默认用仓库自带的 `dist`。要装自己编译的，加 `-BinDir`：
+安装脚本默认用 `dist/`，要装自己编译的，加 `-BinDir`：
 
 ```powershell
 .\tools\install.ps1 -GameDir 'D:\Games\MountBlade Warband' -Module Native -BinDir .\build
 ```
 
-预设会校验位数，工具链不符时配置阶段就报错。
-
-macOS 与 Linux 用 `host` 预设编译物理部分，跑不需要游戏的测试。需要 CMake、Ninja 和 LuaJIT：
+**macOS 与 Linux**：只能编译物理部分，运行不需要游戏的测试。需要 CMake、Ninja 和 LuaJIT。
 
 ```bash
-cmake --preset host
+cmake --preset host && cmake --build --preset host && ctest --preset host
 ```
-```bash
-cmake --build --preset host
-```
-```bash
-ctest --preset host
-```
-```bash
-cd lua && luajit ../tests/game_script_test.lua ../build/host/vphys_x64.so ../config/vphys.ini
-```
-
-macOS 上库文件名是 `vphys_x64.dylib`。
 
 <a id="测试"></a>
 ## 测试
 
-从快到慢，前三层不需要游戏：
+改动之后从上往下跑。前三种不需要游戏，CI 只跑这三种，其中物理测试去掉 `budget`（性能）和 `soak`（模拟 30 分钟）：它们按实际耗时判定，在慢的或繁忙的机器上会误报。
 
-| 层 | 命令 | 测什么 |
+| 测试 | 命令 | 检查什么 |
 |---|---|---|
-| 物理 | `ctest --preset win-x64` | 21 个场景加内部测试：落地、驾驶、对撞、倾覆、质量比、冻结、事件、性能、长时间运行 |
-| 游戏脚本 | `luajit ../tests/game_script_test.lua …`，完整命令见 [构建](#构建) | 用模拟的 `game` 表跑真正的游戏脚本 |
-| 模型 | `luajit ../tests/models_test.lua <库> ../config/vphys.ini ../config/models.ini`，在 `lua/` 里运行 | `models.ini` 的每个模型：落地停稳、被撞、能驾驶的开得走 |
-| 启动 | `.\tests\smoke.ps1 -GameDir '…'` | 启动游戏到主菜单，确认代理 DLL、引擎、脚本都已加载。先安装再运行 |
-| 实战 | `.\tests\e2e\run.ps1 -GameDir '…'` | 自动开新战役、跳过建角、进入战斗、运行场景、按日志判定 |
+| 物理 | `ctest --preset win-x64` | 22 个场景：落地、驾驶、对撞、倾覆、质量比、形状、冻结、事件、性能、模拟 30 分钟；另有内部数据结构的测试 |
+| 游戏脚本 | `game_script_test.lua` | 用模拟的引擎接口运行真正的游戏脚本 |
+| 模型 | `models_test.lua` | 一份 ini 里的每个模型：能停稳、被撞会移动、有轮子的能开走 |
+| 安装 | `tests\install_test.ps1` | 在临时目录里安装、添加载具、重复安装、卸载，检查编号表和文件还原。需要游戏目录，不启动游戏 |
+| 启动 | `tests\smoke.ps1` | 启动游戏到主菜单，确认代理 DLL、物理引擎和脚本都已加载 |
+| 实战 | `tests\e2e\run.ps1` | 自动开新战役、进入战斗、执行一个场景，按日志判断是否通过 |
 
-实战测试会从原模组复制出 `Modules\vphys_e2e`，不改动原模组；游戏根目录会装上代理 DLL 和引擎，`vphys.ini` 测完放回原样。还原：运行 `install.ps1 -Module vphys_e2e -Uninstall`，再删掉这个测试模组。运行时占用屏幕、鼠标和键盘，要在桌面会话里执行。常用参数：
+`vphys_harness` 还能算任意两台载具相撞的结果，调自己的模型时用，见[外形决定碰撞的结果](custom-vehicles.md#外形与碰撞)。
+
+两个 Lua 测试在 `lua/` 目录里运行，macOS 上库文件名以 `.dylib` 结尾：
+
+```bash
+cd lua && luajit ../tests/game_script_test.lua ../build/host/vphys_x64.so ../config/vphys.ini
+```
+```bash
+cd lua && luajit ../tests/models_test.lua ../build/host/vphys_x64.so ../config/vphys.ini ../config/models.ini
+```
+
+安装测试和启动测试，后者要先安装：
+
+```powershell
+.\tests\install_test.ps1 -GameDir 'D:\Games\MountBlade Warband'
+```
+```powershell
+.\tests\smoke.ps1 -GameDir 'D:\Games\MountBlade Warband'
+```
+
+<a id="实战测试"></a>
+### 实战测试
+
+```powershell
+.\tests\e2e\run.ps1 -GameDir 'D:\Games\MountBlade Warband' -Scenario selftest
+```
+
+运行期间占用屏幕、鼠标和键盘，必须在桌面会话里执行。它把模组复制成 `Modules\vphys_e2e` 再测试，不改动原模组；测完把 `vphys.ini` 放回原样。返回 0 表示通过，1 表示有检查没通过，2 表示没有跑完。完整日志的路径写在输出的最后几行。
 
 | 参数 | 可选值 |
 |---|---|
-| `-Arch` | `x64`、`x86` |
-| `-Scenario` | `selftest`（14 项自检）、`ram`（撞人马）、`soak`（长时间运行，配合 `-Seconds 1800`）、`models`（逐个测 `models.ini` 里的模型） |
-| `-BinDir` | 测自己编译的 DLL 时传 `.\build`，默认用 `dist` |
-| `-Battle` | `field` 野战；原版另有 `streets`、`ladder`、`belfry`、`sally`、`keep`、`raid`、`bandits`、`town` |
-| `-Module` | 默认 `Native`。其他模组用 `field`，不需要手动走开局 |
-| `-NewGameButton` | 主菜单「新游戏」的位置，模组改了菜单布局时要给。Prophesy of Pendor 是 `0.144, 0.331` |
+| `-Scenario` | `selftest`：14 项自检。`keys`：用真实的键盘输入驾驶。`ram`：撞人和马。`soak`：长时间运行，配合 `-Seconds 1800`。`models`：逐个测试 `models.ini`。`custom`：示例载具的注册、坐姿、驾驶、上下车，以及能否挡住玩家，需要先[装好示例](custom-vehicles.md#先跑通示例)并加 `-Module vphys_vehicles`；再加 `-Outfit 9` 时玩家骑着马，只测能否挡住马 |
+| `-Arch` | `x64`（默认）、`x86` |
+| `-Battle` | `field` 野战（默认）。原版模组另有 `streets`、`ladder`、`belfry`、`sally`、`keep`、`raid`、`bandits`、`town` |
+| `-Module` | 默认 `Native`。其他模组只能用 `-Battle field` |
+| `-Outfit` | 进战场前给玩家穿上的装备，填原版的物品编号 |
+| `-Scene`、`-Hour` | 录像用：战场的场景编号和时刻 |
+| `-NewGameButton` | 主菜单「新游戏」按钮的位置，占窗口宽、高的比例。模组改过菜单布局时要给，Prophesy of Pendor 是 `0.144, 0.331` |
+| `-BinDir` | 测试自己编译的 DLL 时传 `.\build` |
+| `-ScenarioFile` | 执行自己写的场景，可以照 `tests/e2e/scenarios/ram.lua` 写 |
 
-自己写场景：照 `tests/e2e/scenarios/ram.lua`，用 `-ScenarioFile` 指定。演示视频的录制与合成见 [demo/README.md](../demo/README.md)。
+测试完删掉 `Modules\vphys_e2e` 即可。
 
 <a id="目录"></a>
 ## 目录
 
 ```
+README.md、README.en.md  总览
 AGENTS.md                给 AI 与贡献者：阅读顺序、约束、命令
-install.cmd              双击或拖放安装，调用 tools/install.ps1
-CMakeLists.txt           目标：vphys（DLL）、lua_bridge（代理 DLL）、vphys_harness、vphys_internal
-CMakePresets.json        win-x86、win-x64、host 三个预设，前两个校验位数
-include/vphys.h          C ABI：结构体、错误码、导出函数，字段附单位与默认值
-src/api.cpp              导出函数，参数校验，捕获异常
-src/world.{h,cpp}        物理世界、载具、驱动、碰撞事件、倾覆、冻结、异常保护、人马检测
-src/pose.{h,cpp}         四元数半球连续性、欧拉解绕、插值
-src/config.{h,cpp}       ini 解析与取值范围检查
-src/event_queue.h        环形事件缓冲
-bridge/lua_bridge.cpp    替代 WSE2 的 Lua DLL，转发全部导出并登记 vphys 模块
-bridge/lua_forwards.h    转发表，由 tools/gen_forwards.py 生成
-lua/main.lua             入口
-lua/vphys_game.lua       游戏脚本
-lua/vphys_config.lua     任务模板、prop 映射、按键、音效、镜头、人马设置
-lua/vphys_ffi.lua        备选调用方式，供能用 ffi 的 Lua 环境
-lua/vphys_selftest.lua   游戏内自检，14 项
-lua/msfiles/             操作号表
-config/vphys.ini         物理参数起始值
-config/models.ini        另外 29 种场景模型的形状
-examples/hello/          最小的转发 DLL 示例，附不开游戏的检查程序
-tests/harness.cpp        21 个不开游戏的场景与性能测量，只用公开 ABI
-tests/internal.cpp       异常保护、计时、队列溢出、姿态连续性
-tests/game_script_test.lua      用模拟的 game 表测试游戏脚本
-tests/models_test.lua    models.ini 的不开游戏的测试
-tests/check.h            断言宏
-tests/smoke.ps1          启动游戏，确认加载
-tests/e2e/               进入真实战斗的实战测试：运行器、游戏内驱动、场景
-demo/                    演示视频：录制脚本、逐帧数据、叠加层渲染
-tools/install.ps1        安装、升级、卸载
-tools/package.ps1        打包随模组发放的文件
-tools/shape_from_brf.py  从 BRF 模型的碰撞体生成物理形状
-tools/gen_forwards.py    从 Lua DLL 的导出表生成转发表
-third_party/bullet3/     Bullet 3.25 的刚体部分源码（zlib 许可），静态编入 DLL
-dist/x86、dist/x64       编译好的 DLL 与测试程序
-docs/                    设计、核实表、风险、里程碑、能力与证据、安装与排错、发放与维护
+install.cmd              把游戏文件夹拖上来即可安装
+include/vphys.h          DLL 接口：结构体、错误码、函数，字段注明单位与默认值
+src/
+  api.cpp                导出函数，检查参数，捕获异常
+  world.{h,cpp}          物理世界：载具、驾驶、碰撞事件、倾覆、冻结、状态回退、人马检测
+  pose.{h,cpp}           旋转的插值与角度连续化
+  config.{h,cpp}         解析 ini，检查取值范围
+  event_queue.h          事件的环形缓冲
+bridge/
+  lua_bridge.cpp         代理 DLL：转发调用，登记 vphys 模块
+  lua_forwards.h         转发表，由 tools/gen_forwards.py 生成
+lua/
+  main.lua               入口
+  vphys_game.lua         游戏脚本
+  vphys_config.lua       设置
+  vphys_selftest.lua     游戏内自检
+  vphys_ffi.lua          备选的调用方式，供能用 ffi 的 Lua 环境
+  msfiles/               操作码表
+config/
+  vphys.ini              物理参数，含三种自带载具
+  models.ini             另外 29 种场景模型的形状
+examples/
+  hello/                 最小的代理 DLL，附不开游戏的检查程序
+  vehicles/              自制载具示例：Blender 场景、生成脚本、坐姿动作、导出结果
+tools/
+  install.ps1            安装、更新、卸载
+  add_vehicles.ps1       把自制载具装进编译好的模组
+  blender_export.py      从 Blender 导出模型、碰撞体、物理参数和座位
+  shape_from_brf.py      从已有的 BRF 碰撞体生成物理形状
+  package.ps1            打包随模组发放的文件
+  gen_forwards.py        从 Lua DLL 生成转发表
+tests/                   物理、脚本、模型、安装、启动、实战测试
+demo/                    演示视频的录制与合成
+third_party/bullet3/     Bullet 3.25 的刚体部分源码
+dist/x64、dist/x86       编译好的 DLL 与物理测试程序
+docs/                    文档
 ```
