@@ -2,6 +2,7 @@
 import math
 import re
 
+import numpy as np
 import skia
 
 WHITE, GREY, DIM = (255, 255, 255), (190, 199, 210), (150, 160, 172)
@@ -126,6 +127,7 @@ def graph(cv, x, y, w, h, title, unit, series, now, span, bounds, marks=(), fmt=
         shown = [(t, v) for t, v in points if t <= now]
         if not shown:
             continue
+        shown.append((min(now, points[-1][0]), float(np.interp(now, *zip(*points)))))
         path = skia.Path()
         path.addPoly([skia.Point(px(t), py(v)) for t, v in shown], False)
         cv.drawPath(path, stroke(rgb, 3))

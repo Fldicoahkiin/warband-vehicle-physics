@@ -19,7 +19,6 @@ FLAGS, POS, SIDE, FWD, UP = 0, slice(1, 4), slice(4, 7), slice(7, 10), slice(10,
 SPEED, TILT, THROTTLE, STEER, BRAKE = 13, 14, 15, 16, 17
 
 BOX_EDGES = [(0, 1), (1, 3), (3, 2), (2, 0), (4, 5), (5, 7), (7, 6), (6, 4), (0, 4), (1, 5), (2, 6), (3, 7)]
-BOX_FACES = [(0, 1, 3, 2), (4, 5, 7, 6), (0, 1, 5, 4), (2, 3, 7, 6), (0, 2, 6, 4), (1, 3, 7, 5)]
 
 
 def load_vehicles(path):

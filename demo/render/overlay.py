@@ -5,7 +5,7 @@ import numpy as np
 import skia
 
 from draw import *
-from film import BOX_EDGES, BOX_FACES, BRAKE, FLAGS, POS, SPEED, STEER, THROTTLE, TILT, VEHICLES, basis, box_corners
+from film import BOX_EDGES, BRAKE, FLAGS, POS, SPEED, STEER, THROTTLE, TILT, VEHICLES, basis, box_corners
 
 KIND = {"prison_cart": "囚车", "cart": "马车", "handcart": "小推车", "vphys_wagon": "货车", "vphys_wedge": "楔形车", "vphys_ram": "撞槌车",
         "vphys_tower": "瞭望塔车", "vphys_flatbed": "平板车", "vphys_log": "圆木", "vphys_crate": "木箱"}
@@ -23,37 +23,46 @@ def state(flags):
 
 # ---------------------------------------------------------------- 场景内
 
-def box(cv, camera, corners, rgb, alpha, width=2.0, face=0.07):
-    if face:
-        projected = [camera.point(p) for p in corners]
-        for quad in BOX_FACES:
-            polygon(cv, [projected[i] for i in quad], rgb, face * alpha)
-    for i, j in BOX_EDGES:
-        line(cv, camera.line(corners[i], corners[j]), rgb, alpha, width)
+def hull(points):
+    """投影点的凸包。"""
+    points = sorted(points)
+    def half(sequence):
+        chain = []
+        for p in sequence:
+            while len(chain) > 1 and (chain[-1][0] - chain[-2][0]) * (p[1] - chain[-2][1]) <= (chain[-1][1] - chain[-2][1]) * (p[0] - chain[-2][0]):
+                chain.pop()
+            chain.append(p)
+        return chain[:-1]
+    path = skia.Path()
+    path.addPoly([skia.Point(*p) for p in half(points) + half(points[::-1])], True)
+    return path
 
 
-def sphere(cv, camera, center, radius, rotation, alpha):
-    for axis in range(3):
-        ring = []
-        for i in range(33):
-            a = i / 32 * 2 * math.pi
-            offset = [0.0, 0.0, 0.0]
-            offset[(axis + 1) % 3], offset[(axis + 2) % 3] = math.cos(a) * radius, math.sin(a) * radius
-            ring.append(camera.point(center + rotation @ np.array(offset)))
-        if all(p is not None for p in ring):
-            path = skia.Path()
-            path.addPoly([skia.Point(*p) for p in ring], True)
-            cv.drawPath(path, stroke(WHITE, 1.4, 0.85 * alpha))
+def shapes(cv, camera, boxes, balls, rgb, alpha=1.0, width=1.8):
+    """画一组碰撞形状：合成一条外轮廓，落在模型上的棱线压得很淡，让模型本身看得清。"""
+    outline = skia.Path()
+    for corners in boxes:
+        points = [camera.point(p) for p in corners]
+        whole = all(p and max(abs(p[0]), abs(p[1])) < 1e4 for p in points)
+        if whole:
+            outline = skia.Op(outline, hull(points), skia.PathOp.kUnion_PathOp)
+        for i, j in BOX_EDGES:
+            line(cv, camera.line(corners[i], corners[j]), rgb, (0.2 if whole else 0.5) * alpha, 1.2)
+    for middle, radius in balls:
+        ring = [camera.point(middle + (camera.x * math.cos(a) + camera.z * math.sin(a)) * radius) for a in np.arange(0, 2 * math.pi, math.pi / 16)]
+        if all(ring):
+            circle = hull(ring)
+            outline = skia.Op(outline, circle, skia.PathOp.kUnion_PathOp)
+            cv.drawPath(circle, stroke(WHITE, 1.2, 0.3 * alpha))
+    cv.drawPath(outline, stroke(rgb, width, 0.8 * alpha))
 
 
-def body(cv, camera, film, prop, vehicle, rgb, alpha=1.0, width=2.2):
-    """求解器使用的碰撞形状与质心。"""
+def body(cv, camera, film, prop, vehicle, rgb, alpha=1.0, width=1.8):
+    """求解器使用的碰撞形状。"""
     origin, rotation = basis(vehicle)
-    for shape, n in VEHICLES[film.kinds[prop]]["shapes"]:
-        if shape == "box":
-            box(cv, camera, box_corners(n[:3], n[3:6], n[6:]) @ rotation.T + origin, rgb, alpha, width)
-        else:
-            sphere(cv, camera, rotation @ np.array(n[:3]) + origin, n[3], rotation, alpha)
+    parts = VEHICLES[film.kinds[prop]]["shapes"]
+    shapes(cv, camera, [box_corners(n[:3], n[3:6], n[6:]) @ rotation.T + origin for kind, n in parts if kind == "box"],
+           [(rotation @ np.array(n[:3]) + origin, n[3]) for kind, n in parts if kind != "box"], rgb, alpha, width)
 
 
 def center(cv, camera, film, prop, vehicle):
@@ -67,7 +76,7 @@ def center(cv, camera, film, prop, vehicle):
 def velocity(cv, camera, film, prop, vehicle, speed):
     if np.linalg.norm(speed) > 0.4:
         start = film.center_of_mass(prop, vehicle)
-        arrow(cv, camera.line(start, start + speed * 0.16), YELLOW)
+        arrow(cv, camera.line(start, start + speed * 0.16), YELLOW, width=3.5)
 
 
 def tag(cv, camera, film, prop, vehicle, name, rgb, taken):
@@ -88,7 +97,7 @@ def people(cv, camera, agents):
         half = (.3, .3, .9) if human else (.4, 1.1, 1.0)
         n = math.hypot(fx, fy) or 1
         turn = np.array([[fy / n, fx / n, 0], [-fx / n, fy / n, 0], [0, 0, 1]])
-        box(cv, camera, box_corners((0, 0, half[2]), half) @ turn.T + (x, y, z), YELLOW if human else PINK, 0.9, 1.6, 0.05)
+        shapes(cv, camera, [box_corners((0, 0, half[2]), half) @ turn.T + (x, y, z)], [], YELLOW if human else PINK, 0.85, 1.5)
 
 
 def statics(cv, camera, film, around, radius=12):
@@ -97,7 +106,7 @@ def statics(cv, camera, film, around, radius=12):
         if d < radius:
             top = min(z2, z1 + 5.5)
             corners = np.array([[x, y, z] for z in (z1 + 1, top) for y in (y1, y2) for x in (x1, x2)])
-            box(cv, camera, corners, GREEN, 0.7 * (1 - d / radius) ** 1.2, 1.3, 0.035)
+            shapes(cv, camera, [corners], [], GREEN, (1 - d / radius) ** 1.2, 1.4)
 
 
 def height_field(cv, camera, around, z, n=13):
@@ -144,8 +153,8 @@ def impacts(cv, camera, events, now, heap=False):
         if y < 90:
             continue
         placed.append((x, y, w))
-        line(cv, (p, (x, y + 68)), RED, 0.9 * alpha, 2)
-        panel(cv, x, y, w, 68, 0.82 * alpha)
+        line(cv, (p, (x, y + 68)), RED, 0.7 * alpha, 1.5)
+        panel(cv, x, y, w, 68, 0.62 * alpha)
         text(cv, head, x + 15, y + 29, 23, (255, 146, 128), 600, alpha)
         text(cv, foot, x + 15, y + 55, 19, WHITE, 400, alpha)
     return placed

@@ -5,6 +5,7 @@
 
 素材目录里每段录像有同名的 .mp4、.wav、.film，由 demo/recorder 录得。需要 ffmpeg、numpy、skia-python。
 """
+import math
 import subprocess
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -73,6 +74,8 @@ class Scene:
         self.film = load(str(folder), clip.film)
         self.zero = self.film.start(clip.shot)
         self.t0, self.t1 = self.zero + clip.start, self.zero + clip.end
+        at = (self.t0 + OFFSET[clip.film]) * FPS
+        self.lag = (math.ceil(at) - at) / FPS      # 解出的第一帧比 t0 晚多少秒
         self.props = list(self.film.at(self.zero + 0.06)["vehicles"])
         shown = set(self.props)
         self.events = [e for e in self.film.events if e["shot"] == clip.shot and (e["a"] in shown or e["b"] in shown)]
@@ -119,10 +122,11 @@ class Scene:
         series = curves(cost, [(YELLOW, first)])
         return dict(title="每帧求解耗时", unit="µs", series=series, bounds=(0, max(1200, peak(series) * 1.1)), fmt="%.0f", marks=[(1000, "预算 1000 µs", RED)])
 
-    def draw(self, cv, step, count):
+    def draw(self, cv, step, held):
+        """held 是正在显示的录像帧序号。慢放时一帧停留数步，场景内的标注按这一帧的时刻画，才不会比画面快。"""
         elapsed, now = step / FPS, self.t0 + step / FPS * self.clip.rate
         if self.study:
-            self._study(cv, now, step)
+            self._study(cv, now, self.t0 + self.lag + held / FPS, step)
         else:
             self._play(cv, elapsed)
 
@@ -135,9 +139,9 @@ class Scene:
             text(cv, TITLE[0], 68, 98, 54, WHITE, 600, a)
             text(cv, TITLE[1], 70, 140, 24, WHITE, 400, a)
 
-    def _study(self, cv, now, step):
+    def _study(self, cv, now, shown, step):
         film, event, layers = self.film, self.event, self.event.layers.split()
-        frame, heap = film.at(now), "heap" in event.layers
+        frame, heap = film.at(shown), "heap" in event.layers
         camera, vehicles = Camera(frame["camera"]), frame["vehicles"]
         focus = vehicles[self.props[0]][1:4]
         names = event.names or [ui.KIND[film.kinds[p]] for p in self.props]
@@ -148,7 +152,7 @@ class Scene:
         if "statics" in layers:
             ui.statics(cv, camera, film, focus)
         if "trail" in layers:
-            ui.trail(cv, camera, film, self.props[0], now, self.zero)
+            ui.trail(cv, camera, film, self.props[0], shown, self.zero)
         if "agents" in layers:
             ui.people(cv, camera, frame["agents"])
         for prop in reversed(self.props):
@@ -161,7 +165,7 @@ class Scene:
                 continue
             ui.body(cv, camera, film, prop, v, colors[prop])
             ui.center(cv, camera, film, prop, v)
-            ui.velocity(cv, camera, film, prop, v, film.velocity(prop, self._inside(now)))
+            ui.velocity(cv, camera, film, prop, v, film.velocity(prop, self._inside(shown)))
         taken = ui.impacts(cv, camera, self.events, now, heap)
         if not heap:
             for prop, name in zip(self.props, names):
@@ -183,7 +187,7 @@ class Scene:
         graph_h = 170
         rows = max(1, min(5, int((1052 - graph_h - 10 - y - 54) // 25)))
         y = ui.event_log(cv, y, self.events, now, self.t0 - 0.05, rows)
-        graph(cv, ui.COLUMN_X, y, ui.COLUMN_W, graph_h, self.curve["title"], self.curve["unit"], self.curve["series"], now, (self.t0, self.t1),
+        graph(cv, ui.COLUMN_X, y, ui.COLUMN_W, graph_h, self.curve["title"], self.curve["unit"], self.curve["series"], shown, (self.t0, self.t1),
               self.curve["bounds"], self.curve.get("marks", ()), self.curve.get("fmt", "%.1f"))
         ui.solver_bar(cv, film, now, rate, "静态碰撞盒 2461" if "statics" in layers else "")
 
@@ -209,7 +213,7 @@ def composite(folder, segment):
                 raise RuntimeError(f"{scene.clip} 没有解出画面")
             image = np.frombuffer(raw, np.uint8).reshape(H, W, 4).copy()
             image[..., 3] = 255
-            scene.draw(canvas(image), step, scene.frames())
+            scene.draw(canvas(image), step, have)
             yield step, image
     finally:
         source.stdout.close()
