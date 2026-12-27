@@ -2,7 +2,8 @@
 -- 由 record.ps1 接在 shots/*.lua 之后，作为实战测试的一个场景运行。
 --
 -- 镜头脚本定义全局函数 SHOTS(S, c)：S(秒数, 开始时执行, 每帧执行) 追加一段，c 提供下面的摆放与镜头函数。
--- 可选的全局量：FIELD(w) 自选场地；KEEP_HORSE 保留玩家的马；KEEP_ALL 保留双方士兵。
+-- 可选的全局量：FIELD(w) 自选场地；KEEP_HORSE 保留玩家的马；KEEP_ALL 保留双方士兵；
+-- SPAWN 是 prop 名到数量的表，指定要用哪些载具，不写就用三种自带的车。
 local M, w = E2E.M, E2E.world()
 local me, L = w.player, w.list
 game.set_fixed_point_multiplier(100)
@@ -41,7 +42,7 @@ game.mission_cam_set_position = function(p)
 end
 game.mission_cam_set_aperture(75)
 ---------------------------------------------------------------- 载具
-local Z = { prison_cart = 0.02, handcart = 0.02, cart = 0.68 }
+local Z = { prison_cart = 0.02, handcart = 0.02, cart = 0.68, vphys_log = 0.32 }
 local function spawn(name, kind)
     game.set_spawn_position(E2E.pose(X + 60, Y - 60, 0.7, 0))
     game.spawn_scene_prop(game.const[name])
@@ -49,10 +50,16 @@ local function spawn(name, kind)
 end
 local T = { prison_cart = {}, cart = {}, handcart = {} }
 for _, v in ipairs(L) do
-    local t = T[v.type]
-    t[#t + 1] = v
+    T[v.type] = T[v.type] or {}
+    table.insert(T[v.type], v)
 end
-if not FIELD then
+if SPAWN then
+    for name, count in pairs(SPAWN) do
+        local kind = cfg.vehicles[name]
+        T[kind] = T[kind] or {}
+        while #T[kind] < count do table.insert(T[kind], spawn(name, kind)) end
+    end
+elseif not FIELD then
     while #T.cart < 7 do
         T.cart[#T.cart + 1] = spawn("spr_cart", "cart")
     end
@@ -84,7 +91,7 @@ local function pose(x, y, z, yaw, roll) return E2E.pose(X + x, Y + y, z, yaw, ro
 local function set(v, x, y, dir, speed, dz, roll)
     local yaw = v.heading > 0 and dir or dir + 180
     local q = math.rad(dir)
-    M.teleport(v.prop, pose(x, y, (dz or 0) + Z[v.type], yaw, roll), -math.sin(q) * (speed or 0), math.cos(q) * (speed or 0), 0)
+    M.teleport(v.prop, pose(x, y, (dz or 0) + (Z[v.type] or 0.02), yaw, roll), -math.sin(q) * (speed or 0), math.cos(q) * (speed or 0), 0)
 end
 local function away(...)
     local keep = {}
@@ -95,7 +102,7 @@ local function away(...)
     for _, v in ipairs(L) do
         if not keep[v] then
             k = k + 1
-            set(v, -42 + (k % 5) * 7, -62 - math.floor(k / 5) * 9, 0)
+            set(v, -42 + (k % 6) * 7, -62 - math.floor(k / 6) * 8, 0)
             M.control(v.prop, 0, 0, 0)
         end
     end

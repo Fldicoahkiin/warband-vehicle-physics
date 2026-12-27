@@ -1,7 +1,7 @@
 """读取录制器写出的 .film 逐帧数据，并把世界坐标投影到录像画面。
 
 每行以 | 分隔，第一段是类型：
-  O 场地原点与起始时刻   K 载具编号、类型   X 固定碰撞盒   B 镜头开始
+  O 场地原点与起始时刻   K 载具编号、类型   X 静态碰撞盒   B 镜头开始
   F 一帧：C 镜头位置和朝向、S 求解器统计、M 玩家位置、V 载具位置和朝向与状态、A 人马
   E 一次事件：collision、overturned、recovered、frozen、thawed
 """
@@ -22,7 +22,7 @@ BOX_EDGES = [(0, 1), (1, 3), (3, 2), (2, 0), (4, 5), (5, 7), (7, 6), (6, 4), (0,
 BOX_FACES = [(0, 1, 3, 2), (4, 5, 7, 6), (0, 1, 5, 4), (2, 3, 7, 6), (0, 2, 6, 4), (1, 3, 7, 5)]
 
 
-def load_vehicles(path=ROOT / "config" / "vphys.ini"):
+def load_vehicles(path):
     """取出 ini 里每种载具的质量、质心和碰撞形状。"""
     vehicles = {}
     for name, body in re.findall(r"\[vehicle\.(\w+)\]\n(.*?)(?=\n\[|\Z)", path.read_text(encoding="utf-8"), re.S):
@@ -41,7 +41,7 @@ def load_vehicles(path=ROOT / "config" / "vphys.ini"):
     return vehicles
 
 
-VEHICLES = load_vehicles()
+VEHICLES = load_vehicles(ROOT / "config" / "vphys.ini") | load_vehicles(ROOT / "examples" / "vehicles" / "export" / "vphys_vehicles.ini")
 
 
 def basis(vehicle):
@@ -49,9 +49,14 @@ def basis(vehicle):
     return vehicle[POS], np.stack([vehicle[SIDE], vehicle[FWD], vehicle[UP]], 1)
 
 
-def box_corners(center, half):
-    return np.array([[center[i] + sign[i] * half[i] for i in range(3)]
-                     for sign in ((x, y, z) for z in (-1, 1) for y in (-1, 1) for x in (-1, 1))])
+def box_corners(center, half, turn=()):
+    """turn 是绕 x、y、z 轴依次旋转的角度，与 vphys.ini 相同。"""
+    corners = np.array([[sign[i] * half[i] for i in range(3)]
+                        for sign in ((x, y, z) for z in (-1, 1) for y in (-1, 1) for x in (-1, 1))])
+    for axis, angle in enumerate(np.radians(turn)):
+        c, s, i, k = math.cos(angle), math.sin(angle), (axis + 1) % 3, (axis + 2) % 3
+        corners[:, i], corners[:, k] = corners[:, i] * c - corners[:, k] * s, corners[:, i] * s + corners[:, k] * c
+    return corners + np.array(center)
 
 
 class Film:

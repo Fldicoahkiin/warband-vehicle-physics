@@ -7,7 +7,8 @@ import skia
 from draw import *
 from film import BOX_EDGES, BOX_FACES, BRAKE, FLAGS, POS, SPEED, STEER, THROTTLE, TILT, VEHICLES, basis, box_corners
 
-KIND = {"prison_cart": "囚车", "cart": "马车", "handcart": "小推车"}
+KIND = {"prison_cart": "囚车", "cart": "马车", "handcart": "小推车", "vphys_wagon": "货车", "vphys_wedge": "楔形车", "vphys_ram": "撞槌车",
+        "vphys_tower": "瞭望塔车", "vphys_flatbed": "平板车", "vphys_log": "圆木", "vphys_crate": "木箱"}
 OVERTURNED, INVERTED, SLEEPING, FROZEN = 1, 2, 8, 16
 COLUMN_X, COLUMN_W = 1440, 440
 
@@ -50,7 +51,7 @@ def body(cv, camera, film, prop, vehicle, rgb, alpha=1.0, width=2.2):
     origin, rotation = basis(vehicle)
     for shape, n in VEHICLES[film.kinds[prop]]["shapes"]:
         if shape == "box":
-            box(cv, camera, box_corners(n[:3], n[3:6]) @ rotation.T + origin, rgb, alpha, width)
+            box(cv, camera, box_corners(n[:3], n[3:6], n[6:]) @ rotation.T + origin, rgb, alpha, width)
         else:
             sphere(cv, camera, rotation @ np.array(n[:3]) + origin, n[3], rotation, alpha)
 
@@ -71,7 +72,9 @@ def velocity(cv, camera, film, prop, vehicle, speed):
 
 def tag(cv, camera, film, prop, vehicle, name, rgb, taken):
     """载具头顶的名字，和右侧卡片同色。位置被撞击标注占用时不画。"""
-    p = camera.point(film.center_of_mass(prop, vehicle) + np.array([0, 0, 2.6 if film.kinds[prop] == "prison_cart" else 1.5]))
+    entry = VEHICLES[film.kinds[prop]]
+    top = max(n[2] + (n[5] if shape == "box" else n[3]) for shape, n in entry["shapes"])
+    p = camera.point(film.center_of_mass(prop, vehicle) + np.array([0, 0, top - entry["com"][2] + 0.7]))
     if p and 40 < p[0] < COLUMN_X - 60 and 90 < p[1] < 1000:
         w = width_of(name, 21, 600) + 24
         if any(p[0] - w / 2 < x + tw and x < p[0] + w / 2 and p[1] - 26 < y + 68 and y < p[1] + 8 for x, y, tw in taken):
@@ -175,7 +178,7 @@ def vehicle_card(cv, y, film, prop, vehicle, name, rgb, motion, compact):
 
 def heap_card(cv, y, film, vehicles):
     flags = [int(v[FLAGS]) for v in vehicles.values()]
-    rows = [("%s　%g kg" % (label, VEHICLES[kind]["mass"]), "%d" % sum(film.kinds[p] == kind for p in vehicles), "台") for kind, label in KIND.items()]
+    rows = [("%s　%g kg" % (label, VEHICLES[kind]["mass"]), "%d" % sum(film.kinds[p] == kind for p in vehicles), "台") for kind, label in KIND.items() if kind in {film.kinds[p] for p in vehicles}]
     rows += [("活动", "%d" % sum(not f & (SLEEPING | FROZEN) for f in flags), "台"), ("休眠", "%d" % sum(bool(f & SLEEPING) for f in flags), "台"),
              ("倾覆", "%d" % sum(f & OVERTURNED for f in flags), "台")]
     return y + card(cv, COLUMN_X, y, COLUMN_W, "场上载具", WHITE, rows) + 10

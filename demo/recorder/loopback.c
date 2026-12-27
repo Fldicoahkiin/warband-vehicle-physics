@@ -73,7 +73,7 @@ int main(int argc, char** argv) {
             DWORD flags;
             UINT32 frames;
             if (FAILED(IAudioCaptureClient_GetBuffer(capture, &data, &frames, &flags, 0, 0))) break;
-            // 静音时没有数据包，按墙钟补齐，保证与画面等长
+            // 静音时没有数据包，按实际时间补齐，保证与画面等长
             QueryPerformanceCounter(&now);
             const size_t at = (size_t)((double)(now.QuadPart - start.QuadPart) / frequency.QuadPart * rate);
             if (end + frames < at && at - end - frames > rate / 20) end = at - frames;

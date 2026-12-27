@@ -142,6 +142,7 @@ class Scene:
         focus = vehicles[self.props[0]][1:4]
         names = event.names or [ui.KIND[film.kinds[p]] for p in self.props]
         colors = dict(zip(self.props, VEHICLE_COLORS if not heap else []))
+        cards_for = self.props[:len(names)]     # 名单以外的只画碰撞形状，例如成堆的木箱
         if "grid" in layers:
             ui.height_field(cv, camera, film.origin, film.origin[2] + 0.02)
         if "statics" in layers:
@@ -154,6 +155,9 @@ class Scene:
             v = vehicles[prop]
             if heap:
                 ui.body(cv, camera, film, prop, v, DIM if int(v[0]) & ui.SLEEPING else VEHICLE_COLORS[list(ui.KIND).index(film.kinds[prop])], 0.8, 1.5)
+                continue
+            if prop not in cards_for:
+                ui.body(cv, camera, film, prop, v, DIM if int(v[0]) & ui.SLEEPING else YELLOW, 0.8, 1.5)
                 continue
             ui.body(cv, camera, film, prop, v, colors[prop])
             ui.center(cv, camera, film, prop, v)
@@ -168,7 +172,7 @@ class Scene:
         if heap:
             y = ui.heap_card(cv, y, film, vehicles)
         else:
-            compact = len(self.props) > 2
+            compact = len(cards_for) > 2
             for prop, name in zip(self.props, names):
                 if step % 6 == 0 or prop not in self.motion:
                     t = self._inside(now)
@@ -181,7 +185,7 @@ class Scene:
         y = ui.event_log(cv, y, self.events, now, self.t0 - 0.05, rows)
         graph(cv, ui.COLUMN_X, y, ui.COLUMN_W, graph_h, self.curve["title"], self.curve["unit"], self.curve["series"], now, (self.t0, self.t1),
               self.curve["bounds"], self.curve.get("marks", ()), self.curve.get("fmt", "%.1f"))
-        ui.solver_bar(cv, film, now, rate, "固定碰撞盒 2461" if "statics" in layers else "")
+        ui.solver_bar(cv, film, now, rate, "静态碰撞盒 2461" if "statics" in layers else "")
 
 
 def decode(folder, scene, seconds):
@@ -248,11 +252,14 @@ def video(folder, out, workers):
     work.mkdir(parents=True, exist_ok=True)
     plan = segments()
     with ProcessPoolExecutor(workers) as pool:
-        opening, closing = pool.submit(render_card, "intro", cards.INTRO_SECONDS, work), pool.submit(render_card, "outro", cards.OUTRO_SECONDS, work)
+        opening, howto, closing = (pool.submit(render_card, name, seconds, work) for name, seconds in
+                                   (("intro", cards.INTRO_SECONDS), ("howto", cards.HOWTO_SECONDS), ("outro", cards.OUTRO_SECONDS)))
         jobs = [pool.submit(render_segment, folder, s, work) for s in plan]
         done = [job.result() for job in jobs]
         # 片头放在第一个事件的正常速度之后：先看到效果，再讲做法
         order = list(zip(plan, done))
+        custom = next(i for i, (segment, _) in enumerate(order) if EVENTS[segment[0]].play[0].film == "models")
+        order.insert(custom, (None, howto.result()))
         order.insert(len(EVENTS[0].play), (None, opening.result()))
         order.append((None, closing.result()))
     clock, chapters, videos, sounds = 0.0, [], [], []
@@ -260,7 +267,7 @@ def video(folder, out, workers):
         seconds, wav = count / FPS, path.with_suffix(".wav")
         sound(folder, segment, wav, seconds)
         if segment is None:
-            title = "实现原理" if path.stem == "intro" else ""
+            title = {"intro": "实现原理", "howto": "制作自己的载具"}.get(path.stem, "")
         else:
             title = EVENTS[segment[0]].title if not segment[1] and segment[2] == 0 else ""
         if title:
@@ -282,7 +289,7 @@ def stills(folder, out):
     out.mkdir(parents=True, exist_ok=True)
     save = lambda image, name: skia.Image.fromarray(image, colorType=skia.kBGRA_8888_ColorType).save(str(out / name), skia.kPNG)
     image = np.zeros((H, W, 4), np.uint8)
-    for name, t in (("intro", 18), ("outro", 6)):
+    for name, t in (("intro", 18), ("howto", 15), ("outro", 6)):
         getattr(cards, name)(canvas(image), t)
         save(image, f"{name}.png")
     for segment in segments():

@@ -20,16 +20,16 @@ THEMES = {
 SANS = "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif"
 MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
 TEXT = {
-    "zh": dict(tagline="战团 WSE2 载具刚体物理", note="轨迹取自游戏内录制的真实数据", tilt="倾角", state=("活动", "倾覆"),
+    "zh": dict(tagline="战团 WSE2 载具物理", note="轨迹取自游戏内录制的真实数据", tilt="倾角", state=("活动", "倾覆"),
                alt="", impact="撞击 {:.1f} m/s　冲量 {:.0f} N·s",
-               nodes=[("mb_warband_wse2_x64.exe", "WSE2，原样不动"), ("lua5164.dll", "代理 DLL，同名替换"), ("lua5164_wse2.dll", "WSE2 原件，只改了名"),
-                      ("vphys_x64.dll", "Bullet 3.25 物理世界"), ("vphys_game.lua", "Lua 游戏脚本"), ("scene prop", "场景里的车，只负责显示")],
-               links=["启动时按导入表加载", "函数调用原样转发", "加载并登记模块 vphys", "油门、转向", "位置和朝向、事件", "每帧写回"]),
-    "en": dict(tagline="Rigid-body vehicles for Warband WSE2", note="Motion replayed from data recorded in game", tilt="Tilt", state=("Active", "Overturned"),
+               nodes=[("mb_warband_wse2_x64.exe", "WSE2，原样不动"), ("lua5164.dll", "代理 DLL，同名替换"), ("lua5164_wse2.dll", "原版 DLL，只改了名"),
+                      ("vphys_x64.dll", "物理引擎，Bullet 3.25"), ("vphys_game.lua", "Lua 游戏脚本"), ("scene prop", "场景里的车，只负责显示")],
+               links=["启动时按导入表加载", "其余调用原样转发", "加载并登记模块 vphys", "油门、转向", "位置和朝向、事件", "每帧写回"]),
+    "en": dict(tagline="Vehicle physics for Warband WSE2", note="Motion replayed from data recorded in game", tilt="Tilt", state=("Active", "Overturned"),
                alt="", impact="Impact {:.1f} m/s   Impulse {:.0f} N·s",
-               nodes=[("mb_warband_wse2_x64.exe", "WSE2, untouched"), ("lua5164.dll", "proxy, takes over the name"), ("lua5164_wse2.dll", "WSE2's own DLL, renamed"),
-                      ("vphys_x64.dll", "Bullet 3.25 world"), ("vphys_game.lua", "Lua glue"), ("scene prop", "display only")],
-               links=["loaded via import table", "calls forwarded", "loads engine as vphys", "throttle, steering", "pose, events", "written every frame"]),
+               nodes=[("mb_warband_wse2_x64.exe", "WSE2, untouched"), ("lua5164.dll", "proxy, takes its place"), ("lua5164_wse2.dll", "original DLL, renamed"),
+                      ("vphys_x64.dll", "engine, Bullet 3.25"), ("vphys_game.lua", "Lua scripts"), ("scene prop", "display only")],
+               links=["loaded via import table", "calls forwarded", "loads engine as vphys", "throttle, steering", "position, events", "written every frame"]),
 }
 FPS = 20
 
